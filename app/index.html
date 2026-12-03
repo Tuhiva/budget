@@ -488,6 +488,7 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
     <div class="champ">
       <label for="o-montant">Montant</label>
       <div class="montant-champ"><input id="o-montant" inputmode="numeric" autocomplete="off" placeholder="0"><span>F</span></div>
+      <p class="note-bas" id="o-eur" style="margin-top:6px"></p>
     </div>
     <div class="champ">
       <span class="etiquette" id="o-cats-l">Catégorie</span>
@@ -679,6 +680,10 @@ function aujourdhui() {
 }
 const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const F = n => nf.format(n) + ' F';
+// Équivalent en euros (parité fixe du franc Pacifique : 1 000 F = 8,38 €), affiché sous chaque montant
+const PARITE_EUR = 8.38 / 1000;
+const nfe = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const EUR = n => nfe.format(n * PARITE_EUR) + '\u00a0€';
 const pct = (a, b) => Math.round(a / b * 100);
 const fmtMois = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmtMoisSeul = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' });
@@ -971,6 +976,7 @@ function afficherEnTete() {
   $('#h-label').textContent = courant ? 'Dépensé ce mois-ci' : 'Dépensé en ' + fmtMoisSeul.format(dateUtc(state.mois + '-01'));
   $('#h-num').textContent = nf.format(t.dep);
   $('#h-num').append(el('small', { text: 'F' }));
+  $('#h-label').textContent += ' (' + EUR(t.dep) + ')';
   // Budgets : seulement les catégories qui en ont un (les autres dépenses ne comptent pas dans la jauge)
   const avecBudget = d.categories.filter(c => c.type === 'depense' && c.plafond && !c.archivee);
   const plafonds = avecBudget.reduce((s, c) => s + c.plafond, 0);
@@ -1007,7 +1013,7 @@ function ligneOp(o, avecDate) {
   return el('li', null, el('button', { type: 'button', class: 'op', onclick: () => ouvrirOp(o.id) },
     el('span', { class: 'pastille', style: '--c:' + c.couleur, 'aria-hidden': 'true' }, initiale(c.nom)),
     el('span', { class: 'milieu' }, titre, el('span', null, details.join(' · ') || ' ')),
-    el('span', { class: 'montant num' + (o.type === 'revenu' ? ' rev' : '') }, (o.type === 'revenu' ? '+' : '') + F(o.montant))));
+    el('span', { class: 'montant num' + (o.type === 'revenu' ? ' rev' : '') }, (o.type === 'revenu' ? '+' : '') + F(o.montant), el('small', null, EUR(o.montant)))));
 }
 function svgIcone(d, taille) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1382,6 +1388,7 @@ function ouvrirOp(id) {
   const derniere = d.operations.filter(x => x.type === 'depense' && x.par === state.moi.email).slice(-1)[0];
   remplirCatsOp(type, o ? o.cat : (filtre.cat && catPar(filtre.cat) && catPar(filtre.cat).type === 'depense' ? filtre.cat : ''));
   $('#o-montant').value = o ? nf.format(o.montant) : '';
+  majEuros();
   const auj = aujourdhui();
   $('#o-date').value = o ? o.date : (state.mois === auj.slice(0, 7) ? auj : state.mois + '-01');
   const moyen = o ? (o.moyen || '') : (derniere && derniere.moyen) || 'carte';
@@ -1417,6 +1424,8 @@ document.querySelectorAll('input[name="o-type"]').forEach(r => r.addEventListene
   const avant = document.querySelector('input[name="o-cat"]:checked');
   remplirCatsOp(typeOp(), avant && catPar(avant.value) && catPar(avant.value).type === typeOp() ? avant.value : '');
 }));
+function majEuros() { const m = lireMontant($('#o-montant').value); $('#o-eur').textContent = m ? 'Soit ' + EUR(m) : ''; }
+$('#o-montant').addEventListener('input', () => setTimeout(majEuros));
 $('#o-montant').addEventListener('input', e => {
   const v = e.target.value.replace(/[^\d]/g, '');
   const pos = e.target.value.length - e.target.selectionStart;

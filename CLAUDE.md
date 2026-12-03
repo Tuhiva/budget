@@ -4,7 +4,7 @@ Réponds en français, avec des mots simples : Tuhiva n'est pas développeur.
 
 ## Le projet
 
-Appli de suivi des dépenses (demande de Tuhiva le 03/12/2026), en F CFP seulement.
+Appli de suivi des dépenses (demande de Tuhiva le 03/12/2026), en F CFP. Équivalent en euros affiché sous chaque montant (demande de Tuhiva le 03/12/2026, parité fixe 1 000 F = 8,38 €, `PARITE_EUR`).
 Faite sur le modèle de Tuhiva/planning et Tuhiva/pret-maman (écran de connexion, design « Lagon », déploiement) : en cas de doute, regarder comment c'est fait là-bas.
 
 Choix de Tuhiva (03/12/2026) :
