@@ -139,6 +139,15 @@ section.vue{display:flex;flex-direction:column;gap:14px;padding-top:10px}
 .bloc .ops{border-radius:0;margin:0 -16px -16px;border-top:1px solid var(--line)}
 
 /* Graphiques */
+.filtre{padding-top:14px;padding-bottom:14px}
+.filtre summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;font:600 21px/24px var(--cond);color:var(--ink)}
+.filtre summary::-webkit-details-marker{display:none}
+.filtre summary span{flex:1}
+.filtre summary b{font:500 14px var(--txt);color:var(--mer)}
+.filtre summary b.retire{color:var(--attente-ink)}
+.filtre summary::after{content:'';width:8px;height:8px;border:solid var(--ink-2);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0}
+.filtre[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.filtre .puces{margin-top:12px}
 .graphe{width:100%;height:auto;display:block}
 .graphe text{font:500 11px var(--txt);fill:var(--ink-2)}
 .graphe .b{fill:#BFD7E0;cursor:pointer}
@@ -306,7 +315,9 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
   #vue-mois > *,#vue-graphiques > *,#vue-reglages > *{grid-column:1}
   #vue-mois > .droite,#vue-graphiques > .droite,#vue-reglages > .droite{grid-column:2}
   #b-cats{grid-row:1 / span 3}
-  #b-annee{grid-row:1}
+  #b-filtre{grid-row:1;grid-column:1 / -1}
+  #b-annee{grid-row:2}
+  #b-repart{grid-row:2 / span 2}
   #b-reg-cats{grid-row:1 / span 3}
   .op:hover,.cat:hover,.ligne-btn:hover{background:#F6F9FA}
   .btn:hover{filter:brightness(1.06)}
@@ -400,6 +411,11 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
 
   <!-- ======== Graphiques ======== -->
   <section class="vue" id="vue-graphiques" aria-label="Graphiques" hidden>
+    <details class="bloc filtre" id="b-filtre">
+      <summary><span>Catégories comptées</span><b id="g-cats-resume">Toutes</b></summary>
+      <div class="puces" id="g-cats"></div>
+      <p class="note-bas" id="g-cats-note"></p>
+    </details>
     <div class="bloc" id="b-annee">
       <h2>Mois par mois</h2>
       <svg class="graphe" id="g-annee" viewBox="0 0 360 170" role="img" aria-label="Dépenses des 12 derniers mois"></svg>
@@ -1147,12 +1163,48 @@ function afficherOperations() {
 $('#f-texte').addEventListener('input', e => { filtre.texte = e.target.value; afficherOperations(); });
 $('#f-cat').addEventListener('change', e => { filtre.cat = e.target.value; afficherOperations(); });
 
+// Catégories retirées des graphiques : réglage de ce téléphone (ou ordinateur), pour chaque carnet
+const cleMasquees = () => 'budget-graph-masquees-' + state.cid;
+function masquees() { try { return new Set(JSON.parse(localStorage.getItem(cleMasquees()) || '[]')); } catch { return new Set(state.masqueesSecours || []); } }
+function ecrireMasquees(set) { state.masqueesSecours = [...set]; try { localStorage.setItem(cleMasquees(), JSON.stringify([...set])); } catch { /* sans stockage */ } }
+// totaux() sans les catégories retirées
+function totauxVisibles(d, m, cache) {
+  const t = totaux(d, m);
+  for (const id of cache) if (t.parCat[id] && catPar(id) && catPar(id).type === 'depense') { t.dep -= t.parCat[id]; delete t.parCat[id]; }
+  return t;
+}
+
 function afficherGraphiques() {
   const d = D();
+  const cache = masquees();
+  // Choix des catégories comptées
+  const zc = $('#g-cats');
+  zc.textContent = '';
+  for (const c of d.categories.filter(k => k.type === 'depense' && (!k.archivee || d.operations.some(o => o.cat === k.id)))) {
+    const cb = el('input', { type: 'checkbox' });
+    cb.checked = !cache.has(c.id);
+    cb.addEventListener('change', () => {
+      const m = masquees();
+      if (cb.checked) m.delete(c.id); else m.add(c.id);
+      ecrireMasquees(m);
+      afficherGraphiques();
+    });
+    zc.append(el('label', null, cb, el('span', { style: '--c:' + c.couleur }, el('i'), c.nom)));
+  }
+  const nbCache = d.categories.filter(c => c.type === 'depense' && cache.has(c.id)).length;
+  const note = $('#g-cats-note'), resume = $('#g-cats-resume');
+  resume.textContent = nbCache ? (nbCache > 1 ? nbCache + ' retirées' : '1 retirée') : 'Toutes';
+  resume.classList.toggle('retire', nbCache > 0);
+  note.textContent = 'Touche une catégorie pour la retirer des graphiques ou la remettre. Tes dépenses ne changent pas. ';
+  if (nbCache) {
+    const tout = el('button', { type: 'button', class: 'lien' }, 'Tout remettre');
+    tout.addEventListener('click', () => { ecrireMasquees(new Set()); afficherGraphiques(); });
+    note.append(tout);
+  }
   // 12 mois jusqu'au mois affiché : barres des dépenses, ligne des revenus
   const fin = state.mois, mois = [];
   for (let i = 11; i >= 0; i--) mois.push(decalerMois(fin, -i));
-  const vals = mois.map(m => totaux(d, m));
+  const vals = mois.map(m => totauxVisibles(d, m, cache));
   const maxi = Math.max(1, ...vals.map(v => Math.max(v.dep, v.rev)));
   const g = $('#g-annee');
   g.textContent = '';
@@ -1185,7 +1237,7 @@ function afficherGraphiques() {
   for (const p of pts) g.append(mk('circle', { cx: p[0], cy: p[1], r: 3, class: 'rp' }));
 
   // Répartition du mois affiché
-  const t = totaux(d, state.mois);
+  const t = totauxVisibles(d, state.mois, cache);
   $('#repart-t').textContent = 'Répartition de ' + fmtMoisSeul.format(dateUtc(state.mois + '-01'));
   const parts = d.categories.filter(c => c.type === 'depense' && t.parCat[c.id]).map(c => ({ c, m: t.parCat[c.id] })).sort((a, b) => b.m - a.m);
   const zone = $('#repart');
@@ -1213,12 +1265,12 @@ function afficherGraphiques() {
 
   // Comparaison avec la moyenne des 3 mois d'avant
   // seulement les mois où quelque chose a été noté (au début, il n'y a pas encore 3 mois d'historique)
-  const avant = [1, 2, 3].map(i => totaux(d, decalerMois(state.mois, -i))).filter(v => v.ops.length);
+  const avant = [1, 2, 3].map(i => totauxVisibles(d, decalerMois(state.mois, -i), cache)).filter(v => v.ops.length);
   const nbAvant = Math.max(1, avant.length);
   const tab = $('#moyennes');
   tab.textContent = '';
   tab.append(el('tr', null, el('th', null, 'Catégorie'), el('th', null, fmtMoisSeul.format(dateUtc(state.mois + '-01'))), el('th', null, 'Moyenne')));
-  const lignes = d.categories.filter(c => c.type === 'depense').map(c => {
+  const lignes = d.categories.filter(c => c.type === 'depense' && !cache.has(c.id)).map(c => {
     const moy = Math.round(avant.reduce((s, v) => s + (v.parCat[c.id] || 0), 0) / nbAvant);
     return { c, m: t.parCat[c.id] || 0, moy };
   }).filter(l => l.m || l.moy).sort((a, b) => b.m - a.m || b.moy - a.moy);

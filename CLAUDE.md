@@ -25,6 +25,7 @@ Choix de Tuhiva (03/12/2026) :
 - Enregistrement : `PUT /api/carnets/<id>` avec le carnet entier et `rev` (409 si modifié ailleurs). La page rejoue alors toute seule sa modification sur la version relue (`modifier()` garde les modifications en attente comme des fonctions) : pas de message d'erreur pour un conflit entre deux membres.
 - « Chaque mois » : la page crée les opérations manquantes (`aAjouter`, 24 mois en arrière au plus) avec `rec` + `mois` ; une opération supprimée ou déplacée met son mois dans `sautes` pour ne pas revenir.
 - Photos : `POST /api/photo?carnet=<id>` (JPEG réduit à 1600 px par la page, 5 Mo au plus), `GET /api/photo/<carnet>/<id>.jpg` pour les membres seulement. Les photos plus utilisées sont effacées au bout de 2 jours (`nettoyer_photos`).
+- Onglet Graphiques : « Catégories comptées » (bloc repliable en haut, demande de Tuhiva le 03/12/2026) pour retirer des catégories de dépenses des 3 graphiques ; réglage gardé dans le navigateur, par carnet (`budget-graph-masquees-<id>`), ne change pas les données.
 - Carnet partagé, onglet Mois : « Qui a payé » et la part de chacun (dépenses divisées à parts égales).
 
 ## Connexion (comme le planning)
