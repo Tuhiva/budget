@@ -164,6 +164,8 @@ section.vue{display:flex;flex-direction:column;gap:14px;padding-top:10px}
 .repart li{display:flex;align-items:center;gap:8px;padding:3px 0}
 .repart li b{flex:1;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .repart li span{color:var(--ink-2);white-space:nowrap}
+.repart li label{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.repart .coche,.repart .tout-remettre,.repart li.off{display:none}
 table.moy{width:100%;border-collapse:collapse;font-size:14.5px}
 table.moy th{text-align:left;font-weight:500;color:var(--ink-2);font-size:13px;padding:4px 0}
 table.moy td{padding:6px 0;border-top:1px solid var(--line)}
@@ -315,9 +317,15 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
   #vue-mois > *,#vue-graphiques > *,#vue-reglages > *{grid-column:1}
   #vue-mois > .droite,#vue-graphiques > .droite,#vue-reglages > .droite{grid-column:2}
   #b-cats{grid-row:1 / span 3}
-  #b-filtre{grid-row:1;grid-column:1 / -1}
-  #b-annee{grid-row:2}
-  #b-repart{grid-row:2 / span 2}
+  #b-filtre{display:none}
+  #b-repart{grid-row:1 / span 2}
+  .repart .coche{display:block;flex:none;width:17px;height:17px;margin:0;accent-color:var(--mer);cursor:pointer}
+  .repart li label{cursor:pointer}
+  .repart li.off{display:flex}
+  .repart li.off b,.repart li.off span.num{color:#9AABB2;text-decoration:line-through}
+  .repart li.off .pastille{opacity:.35}
+  .repart .tout-remettre{display:inline-block;margin-top:4px}
+  .repart.sans-donut ul{flex-basis:100%}
   #b-reg-cats{grid-row:1 / span 3}
   .op:hover,.cat:hover,.ligne-btn:hover{background:#F6F9FA}
   .btn:hover{filter:brightness(1.06)}
@@ -1240,10 +1248,14 @@ function afficherGraphiques() {
   const t = totauxVisibles(d, state.mois, cache);
   $('#repart-t').textContent = 'Répartition de ' + fmtMoisSeul.format(dateUtc(state.mois + '-01'));
   const parts = d.categories.filter(c => c.type === 'depense' && t.parCat[c.id]).map(c => ({ c, m: t.parCat[c.id] })).sort((a, b) => b.m - a.m);
+  // catégories retirées qui ont des dépenses ce mois-ci : sur grand écran, gardées dans la liste, grisées, avec leur coche
+  const brut = totaux(d, state.mois);
+  const retirees = d.categories.filter(c => c.type === 'depense' && cache.has(c.id) && brut.parCat[c.id]).map(c => ({ c, m: brut.parCat[c.id], off: true })).sort((a, b) => b.m - a.m);
   const zone = $('#repart');
   zone.textContent = '';
   $('#repart-vide').hidden = parts.length > 0;
-  zone.hidden = !parts.length;
+  zone.hidden = !parts.length && !retirees.length;
+  zone.classList.toggle('sans-donut', !parts.length);
   if (parts.length) {
     const s = mk('svg', { viewBox: '0 0 42 42', class: 'donut', role: 'img', 'aria-label': 'Répartition des dépenses' });
     let deb = 0;
@@ -1257,10 +1269,27 @@ function afficherGraphiques() {
     tt.textContent = nf.format(t.dep) + ' F';
     s.append(tt);
     zone.append(s);
+  }
+  if (parts.length || retirees.length) {
     const ul = el('ul');
-    for (const p of parts) ul.append(el('li', null, el('span', { class: 'pastille petite', style: '--c:' + p.c.couleur }),
-      el('b', null, p.c.nom), el('span', { class: 'num' }, F(p.m) + ' · ' + pct(p.m, t.dep) + ' %')));
+    for (const p of parts.concat(retirees)) {
+      const cb = el('input', { type: 'checkbox', class: 'coche', 'aria-label': 'Compter ' + p.c.nom });
+      cb.checked = !p.off;
+      cb.addEventListener('change', () => {
+        const m = masquees();
+        if (cb.checked) m.delete(p.c.id); else m.add(p.c.id);
+        ecrireMasquees(m);
+        afficherGraphiques();
+      });
+      ul.append(el('li', { class: p.off ? 'off' : '' }, el('label', null, cb, el('span', { class: 'pastille petite', style: '--c:' + p.c.couleur }),
+        el('b', null, p.c.nom), el('span', { class: 'num' }, p.off ? F(p.m) : F(p.m) + ' · ' + pct(p.m, t.dep) + ' %'))));
+    }
     zone.append(ul);
+    if (nbCache) {
+      const tout = el('button', { type: 'button', class: 'lien tout-remettre' }, 'Tout remettre');
+      tout.addEventListener('click', () => { ecrireMasquees(new Set()); afficherGraphiques(); });
+      zone.append(tout);
+    }
   }
 
   // Comparaison avec la moyenne des 3 mois d'avant
