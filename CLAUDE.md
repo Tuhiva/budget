@@ -5,7 +5,7 @@ Réponds en français, avec des mots simples : Tuhiva n'est pas développeur.
 ## Le projet
 
 Appli de suivi des dépenses (demande de Tuhiva le 03/12/2026), en F CFP. Équivalent en euros affiché sous chaque montant (demande de Tuhiva le 03/12/2026, parité fixe 1 000 F = 8,38 €, `PARITE_EUR`).
-Faite sur le modèle de Tuhiva/planning et Tuhiva/pret-maman (écran de connexion, design « Lagon », déploiement) : en cas de doute, regarder comment c'est fait là-bas.
+Faite sur le modèle de Tuhiva/planning et Tuhiva/pret-maman (écran de connexion, déploiement ; design « Tapa » à elle depuis le 04/12/2026) : en cas de doute, regarder comment c'est fait là-bas.
 
 Choix de Tuhiva (03/12/2026) :
 - Nom « Budget », adresses budget.tuhiva.fr / budget-test.tuhiva.fr, dépôt Tuhiva/budget.
@@ -34,9 +34,15 @@ Choix de Tuhiva (03/12/2026) :
 - **Sans `BUDGET_PORTAIL` ni `BUDGET_LOCAL=1`, le serveur refuse de démarrer.** `BUDGET_LOCAL=1` = essai sur un ordinateur, compte lu dans les en-têtes `Remote-*` (Tuhiva s'il n'y en a pas).
 - La page se lit sans connexion : elle ne doit contenir ni montant ni e-mail.
 
-## Design « Lagon »
+## Design « Tapa » (choisi par Tuhiva le 04/12/2026, remplace « Lagon »)
 
-En-tête bleu mer `#0a4d68` avec relief découpé, fond `#EDF3F5`, cartes blanches 18 px, Barlow / Barlow Condensed, bouton vert `#0B6E66`, barre d'onglets flottante blanche (Mois, Dépenses, Graphiques, Réglages), bouton « Ajouter » flottant. Grand écran (`@media (min-width:900px)`) : onglets dans l'en-tête, vues en deux colonnes. Test : bandeau jaune, `theme-color` jaune, icônes jaunes. Couleur de la tuile du portail : `#BE4A6E`.
+Raison : Tuhiva trouvait que ses applis (toutes en « Lagon ») se ressemblaient trop. Choisi parmi 3 propositions (page de design claude.ai « Budget — 3 designs » : Ticket, Néon, Tapa) : **la C (Tapa) avec la barre d'onglets de la B (Néon)**, aux couleurs de la C.
+
+- Sable `#F1E7D6` (fond), cartes crème `#FFFBF4` 18 px, encre `#2B1B11`, en-tête brun `#3A2518` (variable `--mer`, nom gardé), ocre `#D9A441`, boutons terre cuite `#B5532A`, revenus vert olive `#4A6B37`. Frise inspirée du tapa sous l'en-tête (`--tapa`, `.mer::after`), plus de relief découpé.
+- Police Bricolage Grotesque (Google Fonts, autorisée dans la CSP) pour tout.
+- Téléphone : barre d'onglets en pilule brune flottante, onglet actif en pilule ocre ; bouton rond « + » terre cuite à droite de la barre (texte « Ajouter » caché mais lu par les lecteurs d'écran). Grand écran (`@media (min-width:900px)`) : onglets dans l'en-tête (actif ocre), bouton « + Ajouter » en bas à droite, vues en deux colonnes.
+- Couleurs de catégories terreuses (`CATEGORIES` / `CATEGORIES_DEPART`, `PALETTE`) ; une catégorie de départ qui a encore sa couleur « Lagon » (`COULEURS_AVANT`) prend la nouvelle au chargement (`normaliser`).
+- Icônes : portefeuille crème sur brun en prod, jaunes en test. `theme-color` `#3A2518` (jaune en test, remplacé par `server.py`). Couleur de la tuile du portail : `#BE4A6E` (inchangée).
 
 ## Version de test : https://budget-test.tuhiva.fr (branche `test`)
 

@@ -239,21 +239,21 @@ MONTANT_MAX = 10_000_000_000     # 10 milliards de F
 
 # Catégories de départ (choisies avec Tuhiva le 03/12/2026). Chacun peut ensuite les changer dans son carnet.
 CATEGORIES = [
-    ("logement", "Logement", "#0a4d68", "depense"),
-    ("courses", "Courses", "#0B6E66", "depense"),
-    ("resto", "Restaurants et sorties", "#C2410C", "depense"),
-    ("transport", "Transport (essence, ferry)", "#2f62b0", "depense"),
-    ("voiture", "Voiture", "#475569", "depense"),
-    ("sante", "Santé", "#BE123C", "depense"),
-    ("telecom", "Téléphone et internet", "#7C3AED", "depense"),
-    ("abonnements", "Abonnements", "#0891B2", "depense"),
-    ("loisirs", "Loisirs", "#16A34A", "depense"),
-    ("vetements", "Vêtements", "#DB2777", "depense"),
-    ("cadeaux", "Cadeaux", "#B7791F", "depense"),
-    ("maman", "Remboursement à maman", "#6D28D9", "depense"),
-    ("divers", "Divers", "#64748B", "depense"),
-    ("salaire", "Salaire", "#0B6E66", "revenu"),
-    ("autresrevenus", "Autres revenus", "#0891B2", "revenu"),
+    ("logement", "Logement", "#6B4226", "depense"),
+    ("courses", "Courses", "#B5532A", "depense"),
+    ("resto", "Restaurants et sorties", "#9C2F4A", "depense"),
+    ("transport", "Transport (essence, ferry)", "#2F5D6B", "depense"),
+    ("voiture", "Voiture", "#4B5563", "depense"),
+    ("sante", "Santé", "#3F7D5C", "depense"),
+    ("telecom", "Téléphone et internet", "#5B4B8A", "depense"),
+    ("abonnements", "Abonnements", "#8A6D2F", "depense"),
+    ("loisirs", "Loisirs", "#2E7D7A", "depense"),
+    ("vetements", "Vêtements", "#A8476B", "depense"),
+    ("cadeaux", "Cadeaux", "#B86E12", "depense"),
+    ("maman", "Remboursement à maman", "#8E3B2E", "depense"),
+    ("divers", "Divers", "#7E6450", "depense"),
+    ("salaire", "Salaire", "#4A6B37", "revenu"),
+    ("autresrevenus", "Autres revenus", "#2F6B4F", "revenu"),
 ]
 
 
@@ -469,8 +469,8 @@ def manifeste():
         "start_url": "./",
         "scope": "./",
         "display": "standalone",
-        "background_color": "#EDF3F5",
-        "theme_color": "#0a4d68",
+        "background_color": "#F1E7D6",
+        "theme_color": "#3A2518",
         "icons": [
             {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
             {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
@@ -766,7 +766,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             html = (STATIC / "index.html").read_text(encoding="utf-8")
             if ENV == "test":
                 html = html.replace('content="Budget"', 'content="Budget test"', 1)
-                html = html.replace('content="#0a4d68">', 'content="#FFEFC7">', 1)
+                html = html.replace('content="#3A2518">', 'content="#FFEFC7">', 1)
             return self._envoyer(200, html.encode("utf-8"), "text/html; charset=utf-8")
         if chemin == "/manifest.webmanifest":
             return self._envoyer(200, manifeste(), "application/manifest+json; charset=utf-8")
