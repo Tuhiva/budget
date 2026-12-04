@@ -290,6 +290,32 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
   box-shadow:0 6px 20px rgba(58,37,24,.3)}
 .toast.alerte{background:var(--danger)}
 
+/* Import (relevé, ticket) */
+.btn.importer{display:flex;align-items:center;justify-content:center;gap:8px}
+dialog.large{width:min(640px,100%)}
+.im-fichiers{list-style:none;margin:12px 0 0;padding:0}
+.im-fichiers li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.im-fichiers li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-fichiers li small{color:var(--ink-2)}
+.im-attente{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 0 10px;text-align:center}
+.rond{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:tourne 1s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rond{animation-duration:3s}}
+.im-ops{list-style:none;margin:10px 0 0;padding:0}
+.im-ops li{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 8px;align-items:start}
+.im-ops li.non > :not(:first-child){opacity:.5}
+.im-ops input[type=checkbox]{width:22px;height:22px;margin:8px 0 0;accent-color:var(--accent)}
+.im-ops .lg{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:6px}
+.im-ops .lg2{display:grid;grid-template-columns:132px minmax(0,1fr);gap:6px}
+.im-ops input:not([type]),.im-ops input[type=date],.im-ops select{width:100%;min-width:0;font-size:15.5px;padding:7px 9px;border:1px solid var(--line-2);border-radius:10px;background:#fff;min-height:40px}
+.im-ops .mt{text-align:right;font-weight:600}
+.im-ops .info{grid-column:2;font-size:13px;color:var(--ink-2)}
+.im-ops .info.alerte{color:var(--attente-ink);font-weight:600}
+.im-plus{margin-top:12px;font-size:14.5px;color:var(--ink-2)}
+.im-plus summary{cursor:pointer;font-weight:600}
+.im-plus ul,.im-doutes ul{margin:6px 0 0;padding-left:20px}
+.im-doutes{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--attente);color:var(--attente-ink);font-size:14.5px}
+
 /* Connexion */
 #ecran-connexion{max-width:440px;margin:0 auto;padding:6px 16px 0}
 #ecran-connexion .bloc{padding:20px}
@@ -422,6 +448,9 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
 
   <!-- ======== Les opérations du mois ======== -->
   <section class="vue" id="vue-operations" aria-label="Dépenses et revenus" hidden>
+    <button class="btn sec plein importer" type="button" id="b-importer" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>
+      Importer un relevé ou un ticket</button>
     <div class="recherche">
       <input type="search" id="f-texte" placeholder="Chercher (note, montant…)" aria-label="Chercher" autocomplete="off">
       <select id="f-cat" aria-label="Catégorie"></select>
@@ -482,6 +511,14 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
       <p class="note-bas" style="margin-top:0">« Mon budget » n'est visible que par toi. Un carnet partagé sert à suivre un budget commun : chacun de ses membres y note ses dépenses.</p>
       <ul class="liste carnets-liste" id="reg-carnets"></ul>
       <div class="actions"><button class="btn sec" type="button" id="b-nouveau-carnet">Créer un carnet partagé</button></div>
+    </div>
+    <div class="bloc droite" id="b-reg-ia" hidden>
+      <h2>Lecture des relevés et tickets</h2>
+      <p class="note-bas" style="margin-top:0">Les relevés (PDF ou captures) et les tickets importés sont lus par Claude, l'IA d'Anthropic, avec ta clé API. Réglage valable pour tous les comptes de Budget (administrateurs seulement).</p>
+      <p id="ia-etat" style="margin:10px 0 0;font-weight:500"></p>
+      <div class="ajout" id="ia-saisie"><input type="password" id="ia-cle" placeholder="sk-ant-…" autocomplete="off" aria-label="Clé API Claude"><button class="btn" type="button" id="ia-ok">Enregistrer</button></div>
+      <p class="erreur" id="ia-err" role="alert"></p>
+      <div class="actions"><button class="btn danger" type="button" id="ia-retirer" hidden>Retirer la clé</button></div>
     </div>
     <div class="bloc droite">
       <h2>Exporter</h2>
@@ -558,12 +595,45 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
       <input type="checkbox" role="switch" id="o-rec">
     </label>
     <p class="note-bas" id="o-info" hidden></p>
+    <p class="note-bas" id="o-import-c" hidden>Plusieurs dépenses sur un relevé ou un ticket ? <button class="lien" type="button" id="o-import">Les importer d'un coup</button></p>
     <p class="erreur" id="o-err" role="alert"></p>
     <div class="pied">
       <button class="btn danger" type="button" id="o-suppr" hidden>Supprimer</button>
       <span class="flex"></span>
       <button class="btn discret" type="button" data-fermer>Annuler</button>
       <button class="btn" type="submit" id="o-ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ======== Import d'un relevé ou d'un ticket (lu par Claude) ======== -->
+<dialog id="dlg-import" aria-labelledby="im-titre" class="large">
+  <form id="f-import" method="dialog" novalidate>
+    <h2 id="im-titre">Importer un relevé ou un ticket</h2>
+    <div id="im-choix">
+      <p>Relevé de banque ou de carte (PDF ou capture d'écran), ticket de caisse, ticket de carte, facture : Claude lit les opérations et te les propose. Tu vérifies avant d'ajouter.</p>
+      <ul class="im-fichiers" id="im-fichiers"></ul>
+      <div class="actions">
+        <button class="btn sec" type="button" id="im-photo">Prendre une photo</button>
+        <button class="btn sec" type="button" id="im-ajout">Choisir des fichiers</button>
+      </div>
+      <input type="file" id="im-f-photo" accept="image/*" capture="environment" hidden>
+      <input type="file" id="im-f" accept="application/pdf,image/*" multiple hidden>
+      <p class="note-bas">Jusqu'à 5 documents à la fois. Ils sont envoyés à Claude (Anthropic) pour être lus, puis ne sont pas gardés.</p>
+    </div>
+    <div id="im-attente" class="im-attente" hidden><span class="rond" aria-hidden="true"></span><p>Lecture en cours… Ça peut prendre une minute.</p></div>
+    <div id="im-revue" hidden>
+      <p id="im-resume"></p>
+      <ul class="im-ops" id="im-ops"></ul>
+      <details class="im-plus" id="im-ecartees-c" hidden><summary id="im-ecartees-t"></summary><ul id="im-ecartees"></ul></details>
+      <div class="im-doutes" id="im-doutes-c" hidden><b>À vérifier</b><ul id="im-doutes"></ul></div>
+    </div>
+    <p class="erreur" id="im-err" role="alert"></p>
+    <div class="pied">
+      <button class="btn discret" type="button" id="im-retour" hidden>Recommencer</button>
+      <span class="flex"></span>
+      <button class="btn discret" type="button" data-fermer>Annuler</button>
+      <button class="btn" type="submit" id="im-ok" disabled>Lire avec Claude</button>
     </div>
   </form>
 </dialog>
@@ -816,7 +886,8 @@ async function lireTout() {
 function prendre(j) {
   state.env = j.env === 'prod' ? 'prod' : 'test';
   state.connexion = j.connexion === 'appli' ? 'appli' : 'local';
-  state.moi = { email: (j.moi && j.moi.email) || '', nom: (j.moi && j.moi.nom) || '' };
+  state.moi = { email: (j.moi && j.moi.email) || '', nom: (j.moi && j.moi.nom) || '', admin: !!(j.moi && j.moi.admin) };
+  state.ia = !!j.ia;
   // On garde les modifications pas encore enregistrées, rejouées sur la version reçue.
   state.carnets = j.carnets.map(c => {
     const data = normaliser(c.data);
@@ -1137,6 +1208,7 @@ function afficherMois() {
 const filtre = { cat: '', texte: '' };
 function voirCategorie(id) { filtre.cat = id; filtre.texte = ''; $('#f-texte').value = ''; location.hash = '#operations'; }
 function afficherOperations() {
+  $('#b-importer').hidden = state.mode !== 'serveur' || !state.ia;
   const d = D();
   const sel = $('#f-cat');
   sel.textContent = '';
@@ -1331,6 +1403,8 @@ function afficherGraphiques() {
 
 function afficherReglages() {
   const d = D();
+  $('#b-reg-ia').hidden = !(state.mode === 'serveur' && state.moi.admin);
+  if (!$('#b-reg-ia').hidden && !state.iaLu) lireIa();
   for (const type of ['depense', 'revenu']) {
     const ul = $(type === 'depense' ? '#reg-cats-dep' : '#reg-cats-rev');
     ul.textContent = '';
@@ -1515,6 +1589,7 @@ function ouvrirOp(id) {
   $('#o-suppr').hidden = !o;
   $('#o-err').textContent = '';
   $('#o-ok').disabled = false;
+  $('#o-import-c').hidden = !!id || state.mode !== 'serveur' || !state.ia;
   $('#dlg-op').showModal();
   if (!o) setTimeout(() => $('#o-montant').focus(), 50);
 }
@@ -1573,6 +1648,202 @@ $('#o-photo-x').addEventListener('click', () => {
   afficherPhoto();
 });
 $('#o-photo-img').addEventListener('click', () => { $('#ph-img').src = $('#o-photo-img').src; $('#dlg-photo').showModal(); });
+
+/* ===== Import d'un relevé ou d'un ticket : Claude lit, la personne vérifie et corrige avant d'ajouter ===== */
+const imp = { fichiers: [], props: [], cid: null };
+const IMP_MAX = 5, PDF_MAX = 9_000_000;
+function versBase64(blob) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob); });
+}
+async function reduireImport(f) {
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, 1568 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    return await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+  } finally { URL.revokeObjectURL(url); }
+}
+function etapeImport(etape) {
+  $('#im-choix').hidden = etape !== 'choix';
+  $('#im-attente').hidden = etape !== 'attente';
+  $('#im-revue').hidden = etape !== 'revue';
+  $('#im-retour').hidden = etape !== 'revue';
+  const ok = $('#im-ok');
+  ok.hidden = etape === 'attente';
+  if (etape === 'choix') { ok.textContent = 'Lire avec Claude'; ok.disabled = !imp.fichiers.length; }
+  if (etape === 'revue') majBoutonImport();
+}
+function ouvrirImport() {
+  imp.fichiers = []; imp.props = []; imp.cid = carnet().id;
+  $('#im-err').textContent = '';
+  listerFichiers();
+  etapeImport('choix');
+  $('#dlg-import').showModal();
+}
+function listerFichiers() {
+  const ul = $('#im-fichiers');
+  ul.textContent = '';
+  imp.fichiers.forEach((f, i) => {
+    const x = el('button', { type: 'button', class: 'btn danger', onclick: () => { imp.fichiers.splice(i, 1); listerFichiers(); etapeImport('choix'); } }, 'Retirer');
+    ul.append(el('li', null, el('span', null, f.nom), el('small', null, f.type === 'application/pdf' ? 'PDF' : 'Photo'), x));
+  });
+  $('#im-ajout').textContent = imp.fichiers.length ? 'Ajouter un autre fichier' : 'Choisir des fichiers';
+}
+async function prendreFichiers(liste) {
+  $('#im-err').textContent = '';
+  for (const f of liste) {
+    if (imp.fichiers.length >= IMP_MAX) { $('#im-err').textContent = IMP_MAX + ' documents au plus à la fois.'; break; }
+    try {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        if (f.size > PDF_MAX) { $('#im-err').textContent = '« ' + f.name + ' » est trop gros (9 Mo au plus).'; continue; }
+        imp.fichiers.push({ nom: f.name, type: 'application/pdf', data: await versBase64(f) });
+      } else {
+        const b = await reduireImport(f);
+        if (!b) throw new Error('vide');
+        imp.fichiers.push({ nom: f.name || 'Photo', type: 'image/jpeg', data: await versBase64(b) });
+      }
+    } catch { $('#im-err').textContent = '« ' + (f.name || 'Ce fichier') + ' » ne s\'ouvre pas. Essaie avec un PDF ou une photo.'; }
+  }
+  listerFichiers();
+  etapeImport('choix');
+}
+$('#b-importer').addEventListener('click', ouvrirImport);
+$('#o-import').addEventListener('click', () => { $('#dlg-op').close(); ouvrirImport(); });
+$('#im-ajout').addEventListener('click', () => $('#im-f').click());
+$('#im-photo').addEventListener('click', () => $('#im-f-photo').click());
+for (const id of ['#im-f', '#im-f-photo']) $(id).addEventListener('change', e => { const l = [...(e.target.files || [])]; e.target.value = ''; prendreFichiers(l); });
+$('#im-retour').addEventListener('click', () => { imp.props = []; etapeImport('choix'); });
+
+async function lireAvecClaude() {
+  const err = $('#im-err');
+  err.textContent = '';
+  etapeImport('attente');
+  try {
+    const r = await fetch('api/import', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Budget': '1' },
+      body: JSON.stringify({ carnet: imp.cid, fichiers: imp.fichiers.map(f => ({ type: f.type, data: f.data })) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+    montrerPropositions(j);
+  } catch (x) {
+    etapeImport('choix');
+    err.textContent = x.message === 'Failed to fetch' ? 'Pas de connexion au serveur, réessaie.' : x.message;
+  }
+}
+function montrerPropositions(j) {
+  const c = state.carnets.find(x => x.id === imp.cid);
+  const d = c ? c.data : D();
+  const deja = o => d.operations.some(x => x.date === o.date && x.montant === o.montant && x.type === o.type);
+  imp.props = (j.operations || []).map(o => Object.assign({}, o, { garder: !deja(o), deja: deja(o) }));
+  const ul = $('#im-ops');
+  ul.textContent = '';
+  imp.props.forEach((o, i) => {
+    const li = el('li', { class: o.garder ? '' : 'non' });
+    const cb = el('input', { type: 'checkbox', 'aria-label': 'Ajouter ' + (o.note || 'cette opération') });
+    cb.checked = o.garder;
+    cb.addEventListener('change', () => { o.garder = cb.checked; li.className = o.garder ? '' : 'non'; majBoutonImport(); });
+    const note = el('input', { maxlength: '200', 'aria-label': 'Note', value: o.note || '' });
+    note.addEventListener('input', () => { o.note = note.value; });
+    const mt = el('input', { inputmode: 'numeric', class: 'mt num', 'aria-label': 'Montant en F', value: nf.format(o.montant) });
+    const eur = el('span', { class: 'info' });
+    const majEur = () => { eur.textContent = (o.type === 'revenu' ? 'Revenu · ' : '') + 'Soit ' + EUR(o.montant) + (o.eur ? ' (' + nfe.format(o.eur) + ' € sur le document)' : ''); };
+    mt.addEventListener('input', () => { const m = lireMontant(mt.value); if (m) o.montant = m; majEur(); majBoutonImport(); });
+    const date = el('input', { type: 'date', 'aria-label': 'Date', value: o.date });
+    date.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(date.value)) o.date = date.value; });
+    const sel = el('select', { 'aria-label': 'Catégorie' });
+    for (const k of d.categories.filter(k => k.type === o.type && (!k.archivee || k.id === o.cat))) {
+      const op = el('option', { value: k.id }, k.nom);
+      if (k.id === o.cat) op.selected = true;
+      sel.append(op);
+    }
+    sel.addEventListener('change', () => { o.cat = sel.value; });
+    majEur();
+    li.append(cb, el('div', { class: 'lg' }, note, mt), el('span'), el('div', { class: 'lg2' }, date, sel), el('span'), eur);
+    if (o.deja) li.append(el('span'), el('span', { class: 'info alerte' }, 'Déjà notée ? Une opération du même jour a le même montant : pas cochée.'));
+    ul.append(li);
+  });
+  const n = imp.props.length;
+  $('#im-resume').textContent = n ? pluriel(n, 'Claude a trouvé 1 opération.', 'Claude a trouvé ' + n + ' opérations.') + ' Vérifie-les, corrige si besoin, décoche celles à ne pas ajouter.'
+    : 'Claude n\'a trouvé aucune opération à ajouter.';
+  const ec = j.ecartees || [];
+  $('#im-ecartees-c').hidden = !ec.length;
+  $('#im-ecartees-t').textContent = pluriel(ec.length, '1 ligne laissée de côté', ec.length + ' lignes laissées de côté') + ' (virements entre comptes, annulations…)';
+  const ue = $('#im-ecartees'); ue.textContent = '';
+  for (const e of ec) ue.append(el('li', null, e.texte + (e.raison ? ' : ' + e.raison : '')));
+  const dt = j.doutes || [];
+  $('#im-doutes-c').hidden = !dt.length;
+  const ud = $('#im-doutes'); ud.textContent = '';
+  for (const t of dt) ud.append(el('li', null, t));
+  etapeImport('revue');
+}
+function majBoutonImport() {
+  const n = imp.props.filter(o => o.garder).length;
+  const ok = $('#im-ok');
+  ok.disabled = !n;
+  ok.textContent = n ? 'Ajouter ' + pluriel(n, '1 opération', n + ' opérations') : 'Rien à ajouter';
+}
+$('#f-import').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('#im-revue').hidden) return ajouterImport();
+  if (imp.fichiers.length) lireAvecClaude();
+});
+function ajouterImport() {
+  const garder = imp.props.filter(o => o.garder);
+  if (!garder.length) return;
+  const maintenant = new Date().toISOString(), par = state.moi.email;
+  const ops = garder.map(o => {
+    const x = { id: nouvelId(), type: o.type, montant: o.montant, date: o.date, cat: o.cat, cree: maintenant, par };
+    const note = (o.note || '').trim().slice(0, 200);
+    if (note) x.note = note;
+    if (o.moyen && o.type === 'depense') x.moyen = o.moyen;
+    return x;
+  });
+  $('#dlg-import').close();
+  modifier(d => { for (const x of ops) if (!d.operations.some(y => y.id === x.id)) d.operations.push(x); }, imp.cid);
+  const mois = ops.map(o => o.date.slice(0, 7)).sort().pop();
+  if (mois && mois !== state.mois) { state.mois = mois; toutAfficher(); }
+  toast(pluriel(ops.length, '1 opération ajoutée', ops.length + ' opérations ajoutées'));
+}
+
+/* Réglage de la clé API Claude (administrateurs) */
+async function lireIa() {
+  state.iaLu = true;
+  try {
+    const r = await fetch('api/admin/ia', { cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) throw new Error();
+    majIa(await r.json());
+  } catch { $('#ia-etat').textContent = 'État indisponible.'; }
+}
+function majIa(j) {
+  state.ia = !!j.active;
+  $('#ia-etat').textContent = j.active ? 'Clé enregistrée (' + j.fin + ')' + (j.variable ? ', réglée sur le serveur' : '') + '.' : 'Pas encore de clé : l\'import est caché pour tout le monde.';
+  $('#ia-retirer').hidden = !j.active || !!j.variable;
+  $('#ia-saisie').hidden = !!j.variable;
+  $('#ia-ok').textContent = j.active ? 'Remplacer' : 'Enregistrer';
+  if (state.vue === 'operations') afficherOperations();
+}
+$('#ia-ok').addEventListener('click', async () => {
+  const err = $('#ia-err'); err.textContent = '';
+  const cle = $('#ia-cle').value.trim();
+  if (!cle) { err.textContent = 'Colle la clé API (elle commence par sk-ant-).'; return; }
+  try {
+    const r = await fetch('api/admin/ia', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Budget': '1' }, body: JSON.stringify({ cle }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+    $('#ia-cle').value = '';
+    majIa(j);
+    toast('Clé enregistrée');
+  } catch (x) { err.textContent = x.message; }
+});
+$('#ia-retirer').addEventListener('click', async () => {
+  if (!await confirmer('Retirer la clé ?', 'L\'import des relevés et des tickets ne marchera plus, pour personne.', 'Retirer')) return;
+  const r = await fetch('api/admin/ia', { method: 'DELETE', credentials: 'same-origin', headers: { 'X-Budget': '1' } });
+  if (r.ok) majIa({ active: false }); else $('#ia-err').textContent = 'La clé n\'a pas pu être retirée.';
+});
 
 async function envoyerPhoto(blob, cid) {
   const r = await fetch('api/photo?carnet=' + encodeURIComponent(cid), {

@@ -369,7 +369,7 @@ try:
         verifier(any(c.startswith("bg=") and "HttpOnly" in c and "Secure" in c and "SameSite=Lax" in c for c in poses),
                  e + "le cookie de session n'est pas protégé (HttpOnly, Secure, SameSite)")
         code, d = donnees_de(port, cookies={"bg": t.get("bg", "")})
-        verifier(code == 200 and d.get("moi") == {"email": "tuhiva@msn.com", "nom": "Tuhiva"} and d.get("connexion") == "appli",
+        verifier(code == 200 and {k: (d.get("moi") or {}).get(k) for k in ("email", "nom")} == {"email": "tuhiva@msn.com", "nom": "Tuhiva"} and d.get("connexion") == "appli",
                  e + f"Tuhiva connecté n'a pas ses carnets ({code})")
         if code == 200:
             cid = d["carnets"][0]["id"]
@@ -409,6 +409,103 @@ try:
         verifier(code == 429, e + f"les mauvais mots de passe ne sont pas limités ({code})")
 finally:
     arreter(proc)
+    shutil.rmtree(donnees, ignore_errors=True)
+
+# 7. Lecture des relevés et tickets par Claude, face à une fausse API Claude (aucun appel au vrai service)
+RECUS_IA = []
+REPONSE_IA = {"code": 200}
+
+
+class FausseAPI(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        corps = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        RECUS_IA.append({"cle": self.headers.get("x-api-key"), "version": self.headers.get("anthropic-version"), "corps": corps})
+        if REPONSE_IA["code"] != 200:
+            r = json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}).encode()
+            self.send_response(REPONSE_IA["code"])
+        else:
+            texte = "Voici : " + json.dumps({
+                "operations": [
+                    {"date": "2026-11-23", "type": "depense", "xpf": 15453, "eur": None, "cat": "courses", "note": "Carrefour Arue", "moyen": "carte"},
+                    {"date": "2026-11-17", "type": "depense", "xpf": None, "eur": 12.99, "cat": "inconnue", "note": "YouTube Premium", "moyen": "carte"},
+                    {"date": "2026-11-27", "type": "revenu", "xpf": 575209, "cat": "salaire", "note": "Salaire"},
+                    {"date": "pas une date", "type": "depense", "xpf": 100, "cat": "courses", "note": "Illisible"}],
+                "ecartees": [{"texte": "Virement vers Livret A", "raison": "épargne"}], "doutes": ["Ligne 3 floue"]})
+            r = json.dumps({"content": [{"type": "text", "text": texte}], "usage": {}}).encode()
+            self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(r)))
+        self.end_headers()
+        self.wfile.write(r)
+
+
+donnees = tempfile.mkdtemp(prefix="budget-ia-")
+fausse = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FausseAPI)
+threading.Thread(target=fausse.serve_forever, daemon=True).start()
+env_ia = base_env("test", donnees, BUDGET_LOCAL="1", ANTHROPIC_BASE_URL=f"http://127.0.0.1:{fausse.server_address[1]}")
+env_ia.pop("ANTHROPIC_API_KEY", None)
+proc, ok = lancer(env_ia)
+e = "[lecture par Claude] "
+try:
+    verifier(ok, e + "le serveur ne démarre pas")
+    if ok:
+        port = int(env_ia["BUDGET_PORT"])
+        _, d = donnees_de(port, TUHIVA)
+        cid = d["carnets"][0]["id"]
+        doc = {"carnet": cid, "fichiers": [{"type": "image/jpeg", "data": "AAAA"}, {"type": "application/pdf", "data": "JVBERi0="}]}
+        verifier(d.get("ia") is False, e + "la page croit que la lecture est réglée sans clé")
+        code, _, _, _ = appel(port, "/api/import", "POST", doc, entetes=TUHIVA)
+        verifier(code == 503, e + f"sans clé, l'import ne dit pas qu'il faut la régler ({code})")
+        code, _, _, _ = appel(port, "/api/admin/ia", "PUT", {"cle": "sk-ant-api03-" + "x" * 40}, entetes=NAEA)
+        verifier(code == 403, e + f"un compte qui n'est pas administrateur peut régler la clé ({code})")
+        code, _, _, _ = appel(port, "/api/admin/ia", entetes=NAEA)
+        verifier(code == 403, e + f"un compte qui n'est pas administrateur voit l'état de la clé ({code})")
+        code, _, _, _ = appel(port, "/api/admin/ia", "PUT", {"cle": "pas-une-cle"}, entetes=TUHIVA)
+        verifier(code == 400, e + f"une fausse clé est acceptée ({code})")
+        cle = "sk-ant-api03-" + "k" * 30 + "ABCD"
+        code, _, _, _ = appel(port, "/api/admin/ia", "PUT", {"cle": cle}, entetes=TUHIVA)
+        verifier(code == 200, e + f"Tuhiva ne peut pas enregistrer la clé ({code})")
+        code, corps, _, _ = appel(port, "/api/admin/ia", entetes=TUHIVA)
+        verifier(code == 200 and cle not in corps.decode() and json.loads(corps).get("fin") == "…ABCD", e + "la clé est renvoyée en entier")
+        droits = oct(os.stat(os.path.join(donnees, "config.json")).st_mode & 0o777)
+        verifier(droits == "0o600", e + f"le fichier de la clé est lisible par d'autres ({droits})")
+        _, d = donnees_de(port, NAEA)
+        verifier(d.get("ia") is True, e + "les autres comptes ne voient pas que l'import est réglé")
+        code, corps, _, _ = appel(port, "/api/import", "POST", dict(doc, carnet=cid), entetes=NAEA)
+        verifier(code == 404, e + f"Naea peut faire lire des documents pour le carnet de Tuhiva ({code})")
+        code, corps, _, _ = appel(port, "/api/import", "POST", doc, entetes=TUHIVA)
+        r = json.loads(corps) if code == 200 else {}
+        ops = r.get("operations") or []
+        verifier(code == 200 and len(ops) == 3, e + f"les opérations proposées ne reviennent pas ({code}, {len(ops)})")
+        if len(ops) == 3:
+            verifier(ops[0]["montant"] == 15453 and ops[0]["cat"] == "courses" and ops[0].get("moyen") == "carte", e + "opération en F mal reprise")
+            verifier(ops[1]["montant"] == round(12.99 / 0.00838) and ops[1]["cat"] == "divers", e + f"montant en euros mal converti ou catégorie inconnue gardée ({ops[1]})")
+            verifier(ops[2]["type"] == "revenu" and ops[2]["cat"] == "salaire", e + "revenu mal repris")
+        verifier(r.get("ecartees") and any("Illisible" in t for t in r.get("doutes", [])), e + "lignes écartées ou douteuses perdues")
+        if RECUS_IA:
+            q = RECUS_IA[-1]
+            types = [b["type"] for b in q["corps"]["messages"][0]["content"]]
+            verifier(q["cle"] == cle and q["version"] and types == ["image", "document", "text"], e + f"demande à Claude mal faite ({types})")
+            verifier("Remboursement à maman" in q["corps"]["messages"][0]["content"][-1]["text"],
+                     e + "les catégories du carnet ne sont pas données à Claude")
+        _, d2 = donnees_de(port, TUHIVA)
+        verifier(not d2["carnets"][0]["data"]["operations"], e + "l'import a écrit dans le carnet sans que la personne valide")
+        code, _, _, _ = appel(port, "/api/import", "POST", {"carnet": cid, "fichiers": [{"type": "text/html", "data": "AAAA"}]}, entetes=TUHIVA)
+        verifier(code == 415, e + f"un fichier qui n'est ni PDF ni photo est accepté ({code})")
+        code, _, _, _ = appel(port, "/api/import", "POST", doc, entetes=TUHIVA, ecriture=False)
+        verifier(code == 403, e + f"import accepté sans l'en-tête X-Budget ({code})")
+        REPONSE_IA["code"] = 401
+        code, corps, _, _ = appel(port, "/api/import", "POST", doc, entetes=TUHIVA)
+        verifier(code == 502 and "Réglages" in corps.decode(), e + f"une clé refusée par Claude n'est pas expliquée ({code})")
+        code, _, _, _ = appel(port, "/api/admin/ia", "DELETE", entetes=TUHIVA)
+        _, d = donnees_de(port, TUHIVA)
+        verifier(code == 200 and d.get("ia") is False, e + "la clé ne se retire pas")
+finally:
+    arreter(proc)
+    fausse.shutdown()
     shutil.rmtree(donnees, ignore_errors=True)
 
 if problemes:

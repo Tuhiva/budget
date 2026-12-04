@@ -11,7 +11,7 @@ Choix de Tuhiva (03/12/2026) :
 - Nom « Budget », adresses budget.tuhiva.fr / budget-test.tuhiva.fr, dépôt Tuhiva/budget.
 - Ouverte aux proches (groupe `budget` du portail), avec **budget privé ou partagé** : chaque compte a son carnet privé, et chacun peut créer des carnets partagés.
 - Catégories de départ : Logement, Courses, Restaurants et sorties, Transport (essence, ferry), Voiture, Santé, Téléphone et internet, Abonnements, Loisirs, Vêtements, Cadeaux, Remboursement à maman, Divers ; revenus : Salaire, Autres revenus. Modifiables dans l'appli (Réglages). `CATEGORIES` dans `server.py` ET `CATEGORIES_DEPART` dans `index.html` (`tests/check.py` vérifie qu'elles sont identiques).
-- Saisie : montant, catégorie, date, moyen de paiement (carte, espèces, virement, chèque, autre), note, photo du ticket ou de la facture. Pas d'import de relevé de banque (Tuhiva préfère la photo du ticket). La photo est seulement gardée : **pas de lecture automatique** du ticket pour l'instant (idée possible plus tard).
+- Saisie : montant, catégorie, date, moyen de paiement (carte, espèces, virement, chèque, autre), note, photo du ticket ou de la facture. Depuis le 04/12/2026 : import de relevés et de tickets lus par Claude (voir plus bas).
 - Opérations « chaque mois » (loyer, abonnements, salaire) ajoutées toutes seules le jour venu.
 - Budget par catégorie et par mois, avertissement à 80 % (`SEUIL_PROCHE`), revenus pour voir ce qu'il reste.
 - Données de départ : aucune (on part de zéro).
@@ -27,6 +27,14 @@ Choix de Tuhiva (03/12/2026) :
 - Photos : `POST /api/photo?carnet=<id>` (JPEG réduit à 1600 px par la page, 5 Mo au plus), `GET /api/photo/<carnet>/<id>.jpg` pour les membres seulement. Les photos plus utilisées sont effacées au bout de 2 jours (`nettoyer_photos`).
 - Onglet Graphiques : « Catégories comptées » (bloc repliable en haut, demande de Tuhiva le 03/12/2026) pour retirer des catégories de dépenses des 3 graphiques (sur téléphone) ; sur grand écran ce bloc est caché et ce sont des coches devant chaque catégorie de « Répartition » (les retirées restent listées, barrées) ; réglage gardé dans le navigateur, par carnet (`budget-graph-masquees-<id>`), ne change pas les données.
 - Carnet partagé, onglet Mois : « Qui a payé » et la part de chacun (dépenses divisées à parts égales).
+
+## Import de relevés et tickets, lus par Claude (demande de Tuhiva, 04/12/2026)
+
+- Bouton « Importer un relevé ou un ticket » (onglet Dépenses, et lien dans la fiche d'ajout) : 1 à 5 PDF ou photos (`IA_FICHIERS`), `POST /api/import` `{carnet, fichiers:[{type, nom, donnees base64}]}`. Le serveur appelle l'API Claude comme le ferry (`/v1/messages`, `anthropic-version 2023-06-01`, modèle `IA_MODELE`, variable `BUDGET_AI_MODEL`) et renvoie des propositions `{operations, ecartees, doutes}` ; **il n'écrit rien**. La page les montre (cocher, corriger note, montant, date, catégorie ; doublon probable = même date, montant et type, pas coché) et les ajoute par `modifier()`.
+- Règles données à Claude (`consigne_ia`) : un ticket = une opération (total payé), ticket TPE + ticket de caisse du même achat = une seule, virements internes, épargne, remboursement de la carte, annulations et totaux laissés de côté, euros convertis en F (`PARITE_EUR`).
+- Clé : la même que le ferry (compte Anthropic de Tuhiva). Collée dans Réglages → « Lecture des relevés et tickets » par un admin du portail (`GET/PUT/DELETE /api/admin/ia`), gardée dans `donnees/config.json` (600), jamais renvoyée (4 derniers caractères seulement). Ou variable `ANTHROPIC_API_KEY`. À coller séparément en test et en prod.
+- 20 lectures par personne et par jour (`IA_PAR_JOUR`, date de Tahiti). Les documents ne sont pas gardés par l'appli.
+- Essai : `tests/check.py` (faux serveur Anthropic par `ANTHROPIC_BASE_URL`).
 
 ## Connexion (comme le planning)
 

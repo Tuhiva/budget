@@ -461,6 +461,144 @@ def nettoyer_photos(cid, data):
             pass
 
 
+# ---------- lecture des relevés et des tickets (API Claude), demande de Tuhiva le 04/12/2026 ----------
+# Même façon de faire que le ferry : clé saisie par un administrateur du portail dans Réglages (gardée dans
+# donnees/config.json, droits 600, jamais renvoyée) ou variable ANTHROPIC_API_KEY. Claude propose des opérations,
+# la page les montre pour vérification : rien n'est enregistré sans que la personne valide.
+FICHIER_CONFIG = DATA_DIR / "config.json"
+IA_MODELE = os.environ.get("BUDGET_AI_MODEL") or "claude-sonnet-5-5"
+IA_URL = urllib.parse.urlsplit((os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com").rstrip("/") + "/v1/messages")
+IA_PAR_JOUR = 20                 # analyses par personne et par jour
+IA_FICHIERS = 5                  # fichiers par analyse
+IA_TAILLE = 24_000_000           # requête entière (fichiers en base64)
+PARITE_EUR = 8.38 / 1000         # 1 000 F = 8,38 €
+CLE_API = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,200}$")
+VERROU_IA = threading.Lock()
+IA_COMPTE = {}                   # (e-mail, jour) → nombre d'analyses
+
+
+def lire_config():
+    try:
+        c = json.loads(FICHIER_CONFIG.read_text(encoding="utf-8"))
+        return c if isinstance(c, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def ecrire_config(c):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = FICHIER_CONFIG.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False)
+    os.replace(tmp, FICHIER_CONFIG)
+
+
+def cle_ia():
+    return (os.environ.get("ANTHROPIC_API_KEY") or "").strip() or lire_config().get("anthropicKey") or ""
+
+
+def consigne_ia(cats, aujourdhui):
+    dep = "\n".join(f'- "{c["id"]}" : {c["nom"]}' for c in cats if c.get("type") == "depense" and not c.get("archivee"))
+    rev = "\n".join(f'- "{c["id"]}" : {c["nom"]}' for c in cats if c.get("type") == "revenu" and not c.get("archivee"))
+    return f"""Tu aides à remplir une appli de suivi des dépenses, en francs Pacifique (F CFP, XPF). On est le {aujourdhui}.
+On te donne un ou plusieurs documents : relevé de compte ou de carte bancaire (PDF ou capture d'écran), ticket de caisse, ticket de carte bancaire (TPE), facture.
+Lis-les et liste les opérations (dépenses et revenus) à noter.
+
+Règles :
+- Montants en F CFP entiers. Si un montant n'est qu'en euros, donne "eur" (nombre, ex. 12.99) et mets "xpf" à null : l'appli convertira (1 000 F = 8,38 €). Si les deux sont écrits, donne les deux.
+- Un ticket de caisse ou une facture = UNE seule opération (le total payé), pas une ligne par article. Mets dans la note le nom du magasin et, si utile, 2 ou 3 articles principaux.
+- Un ticket de carte (TPE) et le ticket de caisse du même achat = une seule opération.
+- Écarte (dans "ecartees", avec la raison) : virements entre les comptes de la même personne, épargne, prélèvement qui paie la carte de crédit (ses achats sont déjà comptés), opérations annulées ou remboursées en entier, soldes et totaux, opérations en attente déjà comptées ailleurs.
+- Un remboursement partiel : déduis-le de l'achat concerné et dis-le dans la note.
+- Date au format AAAA-MM-JJ. Année absente : celle qui rend la date la plus proche d'aujourd'hui sans la dépasser.
+- "cat" : l'identifiant de catégorie le plus probable parmi la liste ci-dessous.
+- "moyen" : "carte", "especes", "virement", "cheque" ou "autre" (null si inconnu).
+- "note" : texte court en français (moins de 60 caractères), le nom du commerçant lisible (ex. « Carrefour Arue »), sans les codes bancaires.
+
+Catégories de dépenses :
+{dep}
+Catégories de revenus :
+{rev}
+
+Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de cette forme :
+{{"operations":[{{"date":"2026-11-23","type":"depense","xpf":15453,"eur":null,"cat":"courses","note":"Carrefour Arue","moyen":"carte"}}],"ecartees":[{{"texte":"Virement vers Livret A 250 €","raison":"épargne"}}],"doutes":["phrase courte"]}}
+"doutes" : ce que tu n'as pas pu lire ou ce qui est ambigu (liste vide sinon). N'invente rien : si un document est illisible ou n'est pas un relevé ni un ticket, dis-le dans "doutes"."""
+
+
+def appel_claude(cle, contenu):
+    """Envoie la demande à l'API Claude. Renvoie le texte de la réponse, ou Refus avec un message clair."""
+    corps = json.dumps({"model": IA_MODELE, "max_tokens": 16000, "messages": [{"role": "user", "content": contenu}]}).encode("utf-8")
+    Connexion = http.client.HTTPSConnection if IA_URL.scheme == "https" else http.client.HTTPConnection
+    try:
+        c = Connexion(IA_URL.netloc, timeout=180)
+        c.request("POST", IA_URL.path, body=corps, headers={"x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+        r = c.getresponse()
+        brut = r.read()
+        c.close()
+    except (OSError, http.client.HTTPException) as e:
+        sys.stderr.write(f"API Claude : {e}\n")
+        raise Refus(502, "Claude ne répond pas, réessaie dans un moment")
+    try:
+        j = json.loads(brut.decode("utf-8"))
+    except ValueError:
+        j = None
+    if r.status != 200:
+        msg = ((j or {}).get("error") or {}).get("message") or ""
+        sys.stderr.write(f"API Claude {r.status} {msg[:200]}\n")
+        if r.status in (401, 403):
+            raise Refus(502, "La clé API Claude est refusée : vérifie-la dans Réglages")
+        if re.search("credit balance", msg, re.I):
+            raise Refus(502, "Plus de crédit sur le compte API Claude : recharge-le sur platform.claude.com")
+        if r.status in (429, 529) or r.status >= 500:
+            raise Refus(503, "Claude est très demandé en ce moment, réessaie dans une minute")
+        raise Refus(502, "Erreur de l'API Claude" + (" : " + msg[:160] if msg else ""))
+    return "".join(b.get("text", "") for b in (j or {}).get("content", []) if isinstance(b, dict) and b.get("type") == "text")
+
+
+def lire_reponse_ia(texte, cats):
+    """Vérifie ce que Claude propose et le met au format des opérations du carnet."""
+    try:
+        data = json.loads(texte[texte.index("{"): texte.rindex("}") + 1])
+    except ValueError:
+        sys.stderr.write("Réponse illisible : " + texte[:300] + "\n")
+        raise Refus(502, "Claude n'a pas renvoyé une liste lisible, réessaie avec un document plus net")
+    types_cat = {c["id"]: c.get("type") for c in cats}
+    repli = {"depense": "divers" if types_cat.get("divers") == "depense" else next((k for k, t in types_cat.items() if t == "depense"), ""),
+             "revenu": "autresrevenus" if types_cat.get("autresrevenus") == "revenu" else next((k for k, t in types_cat.items() if t == "revenu"), "")}
+    ops, doutes = [], []
+    for o in (data.get("operations") or [])[:300]:
+        if not isinstance(o, dict):
+            continue
+        type_ = o.get("type") if o.get("type") in TYPES else "depense"
+        xpf, eur = o.get("xpf"), o.get("eur")
+        montant = None
+        if isinstance(xpf, (int, float)) and not isinstance(xpf, bool) and xpf > 0:
+            montant = round(xpf)
+        elif isinstance(eur, (int, float)) and not isinstance(eur, bool) and eur > 0:
+            montant = round(eur / PARITE_EUR)
+        date = str(o.get("date") or "")
+        note = str(o.get("note") or "").strip()[:200]
+        if not montant or montant > MONTANT_MAX or not date_correcte(date):
+            doutes.append("Ligne laissée de côté (montant ou date illisible) : " + (note or "sans nom"))
+            continue
+        cat = o.get("cat") if types_cat.get(o.get("cat")) == type_ else repli[type_]
+        if not cat:
+            continue
+        r = {"type": type_, "montant": montant, "date": date, "cat": cat, "note": note}
+        if isinstance(eur, (int, float)) and not isinstance(eur, bool) and eur > 0:
+            r["eur"] = round(float(eur), 2)
+        if o.get("moyen") in MOYENS and type_ == "depense":
+            r["moyen"] = o["moyen"]
+        ops.append(r)
+    ecartees = []
+    for e in (data.get("ecartees") or [])[:100]:
+        if isinstance(e, dict):
+            ecartees.append({"texte": str(e.get("texte") or "")[:160], "raison": str(e.get("raison") or "")[:120]})
+    doutes += [str(t)[:300] for t in (data.get("doutes") or []) if isinstance(t, (str, int, float))][:15]
+    return {"operations": ops, "ecartees": ecartees, "doutes": doutes}
+
+
 def manifeste():
     return json.dumps({
         "name": "Budget" + (" (test)" if ENV == "test" else ""),
@@ -509,13 +647,14 @@ class Gestionnaire(BaseHTTPRequestHandler):
         """{email, nom} de la personne connectée."""
         if PORTAIL:                        # seule la session de l'appli compte
             s = self._session()
-            return {"email": s["email"], "nom": s.get("nom") or ""}
+            return {"email": s["email"], "nom": s.get("nom") or "", "admin": bool(s.get("admin"))}
         # Essai en local (BUDGET_LOCAL=1) : en-têtes Remote-*, ou Tuhiva s'il n'y en a pas.
         email = (self.headers.get("Remote-Email") or "").strip().lower()
         nom = (self.headers.get("Remote-Name") or "").strip()[:60]
         if "@" not in email:
-            return {"email": LOCAL_EMAIL, "nom": nom or "Tuhiva"}
-        return {"email": email, "nom": nom}
+            return {"email": LOCAL_EMAIL, "nom": nom or "Tuhiva", "admin": True}
+        groupes = [g.strip() for g in (self.headers.get("Remote-Groups") or "").split(",")]
+        return {"email": email, "nom": nom, "admin": "admins" in groupes}
 
     # ----- connexion par l'appli -----
     def _ip(self):
@@ -750,7 +889,14 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 except OSError as e:
                     self.log_message("lecture impossible : %s", e)
                     return self._json(500, {"erreur": "lecture des données impossible"})
-            return self._json(200, {"env": ENV, "connexion": "appli" if PORTAIL else "local", "moi": moi, "carnets": carnets})
+            return self._json(200, {"env": ENV, "connexion": "appli" if PORTAIL else "local", "moi": moi, "carnets": carnets,
+                                    "ia": bool(cle_ia())})
+        if chemin == "/api/admin/ia":
+            moi = self._compte()
+            if not moi.get("admin"):
+                return self._json(403, {"erreur": "réservé aux administrateurs"})
+            k = cle_ia()
+            return self._json(200, {"active": bool(k), "fin": ("…" + k[-4:]) if k else "", "variable": bool(os.environ.get("ANTHROPIC_API_KEY")), "modele": IA_MODELE})
         m = re.fullmatch(r"/api/photo/([a-z0-9]+)/([0-9a-f]{32})\.jpg", chemin)
         if m:
             moi = self._compte()
@@ -781,6 +927,18 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def _put(self):
         """Enregistre un carnet entier (PUT /api/carnets/<id> avec {rev, data})."""
+        if self._chemin() == "/api/admin/ia":
+            moi = self._compte()
+            if not moi.get("admin"):
+                return self._json(403, {"erreur": "réservé aux administrateurs"})
+            k = str(self._corps_json().get("cle") or "").strip()
+            if not CLE_API.match(k):
+                return self._json(400, {"erreur": "Ça ne ressemble pas à une clé API Claude (elle commence par sk-ant-)"})
+            with VERROU:
+                c = lire_config()
+                c["anthropicKey"] = k
+                ecrire_config(c)
+            return self._json(200, {"active": True, "fin": "…" + k[-4:]})
         m = re.fullmatch(r"/api/carnets/([a-z0-9]+)", self._chemin())
         if not m:
             return self._json(404, {"erreur": "introuvable"})
@@ -867,6 +1025,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 d["noms"] = {k: v for k, v in (d.get("noms") or {}).items() if k != moi["email"]}
                 ecrire(cid, rev + 1, ranger(d))
             return self._json(200, {"ok": True})
+        if chemin == "/api/import":
+            return self._importer(moi)
         m = re.fullmatch(r"/api/photo", chemin)
         if m:
             cid = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("carnet", [""])[0]
@@ -884,8 +1044,59 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(200, {"photo": pid})
         return self._json(404, {"erreur": "introuvable"})
 
+    def _importer(self, moi):
+        """Lit des relevés ou des tickets avec Claude : {carnet, fichiers:[{type, data base64}]} → opérations proposées."""
+        cle = cle_ia()
+        if not cle:
+            return self._json(503, {"erreur": "La lecture des documents n'est pas encore réglée : un administrateur doit saisir la clé API Claude dans Réglages"})
+        if "application/json" not in (self.headers.get("Content-Type") or ""):
+            return self._json(415, {"erreur": "JSON attendu"})
+        try:
+            corps = json.loads(self.rfile.read(self._longueur(IA_TAILLE)).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return self._json(400, {"erreur": "JSON illisible"})
+        if not isinstance(corps, dict):
+            return self._json(400, {"erreur": "objet attendu"})
+        with VERROU:
+            _, d = self._carnet_autorise(corps.get("carnet"), moi)
+        fichiers = corps.get("fichiers")
+        if not isinstance(fichiers, list) or not 1 <= len(fichiers) <= IA_FICHIERS:
+            return self._json(400, {"erreur": f"de 1 à {IA_FICHIERS} documents à la fois"})
+        contenu = []
+        for f in fichiers:
+            if not isinstance(f, dict) or not isinstance(f.get("data"), str):
+                return self._json(400, {"erreur": "document illisible"})
+            t = f.get("type")
+            if t == "application/pdf":
+                contenu.append({"type": "document", "source": {"type": "base64", "media_type": t, "data": f["data"]}})
+            elif t in ("image/jpeg", "image/png", "image/webp"):
+                contenu.append({"type": "image", "source": {"type": "base64", "media_type": t, "data": f["data"]}})
+            else:
+                return self._json(415, {"erreur": "seulement des PDF et des photos"})
+        jour = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-10))).strftime("%Y-%m-%d")
+        with VERROU_IA:
+            n = IA_COMPTE.get((moi["email"], jour), 0)
+            if n >= IA_PAR_JOUR:
+                return self._json(429, {"erreur": f"{IA_PAR_JOUR} lectures par jour au maximum : réessaie demain"})
+            IA_COMPTE[(moi["email"], jour)] = n + 1
+            for k in [k for k in IA_COMPTE if k[1] != jour]:
+                del IA_COMPTE[k]
+        cats = [c for c in d.get("categories", []) if isinstance(c, dict) and c.get("id")]
+        contenu.append({"type": "text", "text": consigne_ia(cats, jour)})
+        texte = appel_claude(cle, contenu)
+        return self._json(200, lire_reponse_ia(texte, cats))
+
     def _delete(self):
         """Supprime un carnet partagé (son créateur seulement). Il est gardé dans supprimes/, pas effacé."""
+        if self._chemin() == "/api/admin/ia":
+            moi = self._compte()
+            if not moi.get("admin"):
+                return self._json(403, {"erreur": "réservé aux administrateurs"})
+            with VERROU:
+                c = lire_config()
+                c.pop("anthropicKey", None)
+                ecrire_config(c)
+            return self._json(200, {"ok": True})
         m = re.fullmatch(r"/api/carnets/([a-z0-9]+)", self._chemin())
         if not m:
             return self._json(404, {"erreur": "introuvable"})
