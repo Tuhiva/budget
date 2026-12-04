@@ -41,6 +41,7 @@ Raison : Tuhiva trouvait que ses applis (toutes en « Lagon ») se ressemblaient
 - Sable `#F1E7D6` (fond), cartes crème `#FFFBF4` 18 px, encre `#2B1B11`, en-tête brun `#3A2518` (variable `--mer`, nom gardé), ocre `#D9A441`, boutons terre cuite `#B5532A`, revenus vert olive `#4A6B37`. Frise inspirée du tapa sous l'en-tête (`--tapa`, `.mer::after`), plus de relief découpé.
 - Police Bricolage Grotesque (Google Fonts, autorisée dans la CSP) pour tout.
 - Téléphone : barre d'onglets en pilule brune flottante, onglet actif en pilule ocre ; bouton rond « + » terre cuite à droite de la barre (texte « Ajouter » caché mais lu par les lecteurs d'écran). Grand écran (`@media (min-width:900px)`) : onglets dans l'en-tête (actif ocre), bouton « + Ajouter » en bas à droite, vues en deux colonnes.
+- Onglet Mois : « Par catégorie » en cases de couleur (comme la maquette C, demande de Tuhiva le 04/12/2026) : 3 par ligne sur téléphone, 4 sur grand écran ; montant, euros, part du total ou budget (barre blanche, bord ocre si proche, rose si dépassé) ; toucher une case = ses dépenses.
 - Couleurs de catégories terreuses (`CATEGORIES` / `CATEGORIES_DEPART`, `PALETTE`) ; une catégorie de départ qui a encore sa couleur « Lagon » (`COULEURS_AVANT`) prend la nouvelle au chargement (`normaliser`).
 - Icônes : portefeuille crème sur brun en prod, jaunes en test. `theme-color` `#3A2518` (jaune en test, remplacé par `server.py`). Couleur de la tuile du portail : `#BE4A6E` (inchangée).
 

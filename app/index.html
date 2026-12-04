@@ -94,20 +94,21 @@ section.vue{display:flex;flex-direction:column;gap:14px;padding-top:10px}
 .pastille.petite{width:12px;height:12px;border-radius:6px;font-size:0}
 
 /* Catégories du mois */
-.cats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.cats li + li{border-top:1px solid var(--line)}
-.cat{appearance:none;border:0;background:none;width:100%;text-align:left;cursor:pointer;display:flex;gap:12px;align-items:center;padding:10px 0}
-.cat .milieu{flex:1;min-width:0}
-.cat .ligne{display:flex;align-items:baseline;gap:8px}
-.cat .ligne b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cat .ligne span{font-weight:600}
-.cat .sous{font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px}
-.cat .sous .proche{color:var(--attente-ink);font-weight:600}
-.cat .sous .depasse{color:var(--danger);font-weight:600}
-.barre{display:block;height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin:5px 0 3px}
-.barre i{display:block;height:100%;border-radius:4px;background:var(--c)}
-.barre.proche i{background:var(--ambre)}
-.barre.depasse i{background:var(--danger)}
+.cats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:359px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cats li{display:flex}
+.cat{appearance:none;border:0;width:100%;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:10px 10px 9px;
+  border-radius:14px;background:var(--c);color:#fff;min-width:0;box-shadow:inset 0 0 0 0 transparent}
+.cat:active{filter:brightness(.92)}
+.cat b{font-weight:500;font-size:12.5px;line-height:1.2;min-height:30px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+.cat .mt{font-weight:800;font-size:clamp(15px,4.4vw,19px);line-height:1.15;white-space:nowrap;margin-top:2px}
+.cat .eur{font-size:11.5px;opacity:.85;white-space:nowrap}
+.cat .sous{font-size:11.5px;line-height:1.25;opacity:.92;margin-top:3px}
+.cat.proche{box-shadow:inset 0 0 0 3px var(--ocre)}
+.cat.depasse{box-shadow:inset 0 0 0 3px #FFD2C2}
+.cat.depasse .sous{font-weight:700;opacity:1}
+.barre{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden;margin:5px 0 0}
+.barre i{display:block;height:100%;border-radius:3px;background:#fff}
 
 /* Chiffres */
 .chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -335,7 +336,12 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
   .repart .tout-remettre{display:inline-block;margin-top:4px}
   .repart.sans-donut ul{flex-basis:100%}
   #b-reg-cats{grid-row:1 / span 3}
-  .op:hover,.cat:hover,.ligne-btn:hover{background:#F7EFE2}
+  .op:hover,.ligne-btn:hover{background:#F7EFE2}
+  .cat:hover{filter:brightness(1.08)}
+  .cats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .cat{padding:14px 14px 12px}
+  .cat b{font-size:13.5px}
+  .cat .mt{font-size:21px}
   .btn:hover{filter:brightness(1.06)}
 }
 </style>
@@ -1071,20 +1077,18 @@ function afficherMois() {
   ul.textContent = '';
   const cats = d.categories.filter(c => c.type === 'depense' && ((t.parCat[c.id] || 0) > 0 || (c.plafond && !c.archivee)))
     .sort((a, b) => (t.parCat[b.id] || 0) - (t.parCat[a.id] || 0) || (b.plafond || 0) - (a.plafond || 0));
+  // Une case de couleur par catégorie (design « Tapa », demande de Tuhiva le 04/12/2026)
   for (const c of cats) {
     const m = t.parCat[c.id] || 0, et = etatPlafond(m, c.plafond);
-    const sous = el('span', { class: 'sous' });
+    let sous;
     if (c.plafond) {
       const reste = c.plafond - m;
-      sous.append(el('span', null, 'sur ' + F(c.plafond)),
-        el('span', { class: et }, et === 'depasse' ? 'dépassé de ' + F(-reste) : (et === 'proche' ? pct(m, c.plafond) + ' % · reste ' : 'reste ') + (et === 'depasse' ? '' : F(reste))));
-    } else {
-      sous.append(el('span', null, pct(m, t.dep || 1) + ' % des dépenses'));
-    }
-    const barre = c.plafond ? el('span', { class: 'barre ' + et }, el('i', { style: 'width:' + Math.min(100, m / c.plafond * 100) + '%' })) : null;
-    ul.append(el('li', null, el('button', { type: 'button', class: 'cat', style: '--c:' + c.couleur, onclick: () => voirCategorie(c.id) },
-      el('span', { class: 'pastille', 'aria-hidden': 'true' }, initiale(c.nom)),
-      el('span', { class: 'milieu' }, el('span', { class: 'ligne' }, el('b', null, c.nom), el('span', { class: 'num' }, F(m))), barre, sous))));
+      sous = et === 'depasse' ? 'Dépassé de ' + F(-reste) : 'Reste ' + F(reste) + ' sur ' + F(c.plafond);
+    } else sous = pct(m, t.dep || 1) + " % du total";
+    const barre = c.plafond ? el('span', { class: 'barre' }, el('i', { style: 'width:' + Math.min(100, m / c.plafond * 100) + '%' })) : null;
+    ul.append(el('li', null, el('button', { type: 'button', class: 'cat ' + et, style: '--c:' + c.couleur, onclick: () => voirCategorie(c.id) },
+      el('b', null, c.nom), el('span', { class: 'mt num' }, F(m)), el('span', { class: 'eur num' }, EUR(m)), barre,
+      el('span', { class: 'sous' }, sous))));
   }
   $('#cats-vide').hidden = cats.length > 0;
   // Bilan
