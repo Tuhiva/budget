@@ -172,6 +172,52 @@ section.vue{display:flex;flex-direction:column;gap:14px;padding-top:10px}
   #impression .pied-i{margin-top:14pt;font-size:8.5pt;color:#777}
 }
 
+/* Alertes de budget (en haut de l'onglet Mois) */
+.alertes ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.alerte-cat{appearance:none;border:0;width:100%;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;
+  background:#FBEFD3;color:var(--attente-ink);box-shadow:inset 4px 0 0 var(--ocre);font-size:15px;line-height:1.3}
+.alerte-cat.depasse{background:#FBE1DB;color:#8E2A1F;box-shadow:inset 4px 0 0 #D9543A}
+.alerte-cat svg{flex:none}
+.alerte-cat span{flex:1;min-width:0}
+.alerte-cat b{font-weight:700}
+
+/* Épargne */
+.objectifs{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-direction:column;gap:10px}
+.objectif{border-radius:16px;background:var(--doux);padding:12px 14px}
+.objectif .haut{display:flex;align-items:baseline;gap:8px}
+.objectif .haut b{flex:1;min-width:0;font:600 17px/1.25 var(--cond);overflow:hidden;text-overflow:ellipsis}
+.objectif .haut span{font:800 17px var(--cond);color:var(--c)}
+.objectif .jauge{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 6px}
+.objectif .jauge i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.objectif .mt{font-size:14.5px}
+.objectif .mt b{font-weight:700}
+.objectif .mt small{color:var(--ink-2)}
+.objectif .conseil{font-size:14px;color:var(--ink-2);margin:2px 0 0}
+.objectif .conseil.fini{color:var(--revenu);font-weight:600}
+.objectif .boutons{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.objectif .boutons .btn{min-height:40px;padding:8px 14px;font-size:15px}
+.versements li{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:15px}
+.versements li span{flex:1;min-width:0}
+.versements li small{display:block;color:var(--ink-2);font-size:13px}
+.versements .neg{color:var(--danger)}
+
+/* Qui doit combien à qui */
+.dettes{list-style:none;margin:4px 0 0;padding:0}
+.dettes li{display:flex;align-items:center;gap:10px;padding:8px 0}
+.dettes li + li{border-top:1px solid var(--line)}
+.dettes li span{flex:1;min-width:0}
+.dettes li b{font-weight:700;white-space:nowrap}
+.dettes .btn{min-height:38px;padding:7px 12px;font-size:14.5px;flex:none}
+.dettes .ok{color:var(--revenu);font-weight:500}
+.rb-hist li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14.5px}
+.rb-hist li span{flex:1;min-width:0}
+
+/* Lecture du ticket dans la fiche d'ajout */
+.lecture{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:9px 12px;border-radius:12px;background:var(--attente);color:var(--attente-ink);font-size:14.5px}
+.lecture.ok{background:#E5EDDC;color:var(--revenu)}
+.lecture.ko{background:var(--danger-soft);color:var(--danger)}
+.lecture .rond{width:20px;height:20px;border-width:3px;flex:none}
+
 /* Liste des opérations */
 .recherche{display:flex;gap:8px;flex-wrap:wrap}
 .recherche input,.recherche select{flex:1 1 160px;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;background:#fff;height:46px}
@@ -402,6 +448,11 @@ dialog.large{width:min(640px,100%)}
   #b-cats{grid-row:1 / span 3}
   #vue-mois > #b-bilan-pret{grid-column:1 / -1;grid-row:1}
   #vue-mois.avec-bilan #b-cats{grid-row:2 / span 3}
+  #vue-mois > #b-alertes{grid-column:1 / -1;grid-row:1}
+  #vue-mois.avec-alertes #b-cats{grid-row:2 / span 4}
+  #vue-mois.avec-bilan.avec-alertes > #b-alertes{grid-row:2}
+  #vue-mois.avec-bilan.avec-alertes #b-cats{grid-row:3 / span 4}
+  #b-cats{grid-row:1 / span 4}
   #b-filtre{display:none}
   #b-repart{grid-row:1 / span 2}
   .repart .coche{display:block;flex:none;width:17px;height:17px;margin:0;accent-color:var(--mer);cursor:pointer}
@@ -476,6 +527,7 @@ dialog.large{width:min(640px,100%)}
       <p id="cb-texte"></p>
       <div class="actions"><button class="btn" type="button" id="cb-voir">Voir le bilan</button><button class="btn discret" type="button" id="cb-fermer">Plus tard</button></div>
     </div>
+    <div class="alertes" id="b-alertes" role="status" hidden><ul id="alertes"></ul></div>
     <div class="bloc" id="b-cats">
       <h2>Par catégorie</h2>
       <ul class="cats" id="cats"></ul>
@@ -498,6 +550,16 @@ dialog.large{width:min(640px,100%)}
       <h2>Qui a payé</h2>
       <ul class="qui" id="qui"></ul>
       <p class="equilibre" id="equilibre" hidden></p>
+      <p class="sous-titre">Les comptes, depuis le début</p>
+      <ul class="dettes" id="dettes"></ul>
+      <p class="note-bas" style="margin-top:6px">Dépenses partagées à parts égales entre les membres, moins ce qui a déjà été remboursé.</p>
+      <details class="im-plus" id="rb-hist-c" hidden><summary>Remboursements déjà faits</summary><ul class="liste rb-hist" id="rb-hist"></ul></details>
+    </div>
+    <div class="bloc droite" id="b-epargne">
+      <h2>Épargne</h2>
+      <ul class="objectifs" id="objectifs"></ul>
+      <p class="note-bas" id="obj-vide" style="margin-top:0">Un voyage, une voiture, un coussin de sécurité ? Fixe-toi un but et note ce que tu mets de côté : la jauge se remplit.</p>
+      <div class="actions"><button class="btn sec" type="button" id="b-nouvel-obj">Nouvel objectif</button></div>
     </div>
     <div class="bloc droite" id="b-dernieres">
       <h2>Dernières opérations <a class="lien plus-loin" href="#operations">Tout voir</a></h2>
@@ -649,6 +711,7 @@ dialog.large{width:min(640px,100%)}
         <button class="btn danger" type="button" id="o-photo-x" hidden>Retirer</button>
         <input type="file" id="o-photo" accept="image/*" hidden>
       </div>
+      <p class="lecture" id="o-lecture" hidden></p>
     </div>
     <label class="interrupteur" id="o-rec-c">
       <span><span class="t">Tous les mois</span><span class="s" id="o-rec-s">S'ajoute tout seul chaque mois, le même jour.</span></span>
@@ -728,6 +791,74 @@ dialog.large{width:min(640px,100%)}
 
 <!-- ======== Résumé à imprimer ou enregistrer en PDF (rempli au moment de l'export) ======== -->
 <div id="impression" aria-hidden="true"></div>
+
+<!-- ======== Un objectif d'épargne ======== -->
+<dialog id="dlg-obj" aria-labelledby="e-titre">
+  <form id="f-obj" method="dialog" novalidate>
+    <h2 id="e-titre">Nouvel objectif</h2>
+    <div class="champ"><label for="e-nom">Pour quoi ?</label><input id="e-nom" maxlength="40" autocomplete="off" placeholder="Par exemple : Voyage en Nouvelle-Zélande"></div>
+    <div class="champ">
+      <label for="e-cible">Montant à atteindre</label>
+      <div class="montant-champ"><input id="e-cible" inputmode="numeric" autocomplete="off" placeholder="0"><span>F</span></div>
+      <p class="note-bas" id="e-eur" style="margin-top:6px"></p>
+    </div>
+    <div class="champ"><label for="e-echeance">Pour quand ? (facultatif)</label><select id="e-echeance"></select></div>
+    <div class="champ"><span class="etiquette">Couleur</span><div class="couleurs" id="e-couleurs"></div></div>
+    <div id="e-hist-c" hidden>
+      <p class="sous-titre">Ce qui a été mis de côté</p>
+      <ul class="liste versements" id="e-hist"></ul>
+    </div>
+    <p class="erreur" id="e-err" role="alert"></p>
+    <div class="pied">
+      <button class="btn danger" type="button" id="e-suppr" hidden>Supprimer</button>
+      <span class="flex"></span>
+      <button class="btn discret" type="button" data-fermer>Annuler</button>
+      <button class="btn" type="submit" id="e-ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ======== Mettre de côté (ou reprendre) pour un objectif ======== -->
+<dialog id="dlg-verse" aria-labelledby="v-titre">
+  <form id="f-verse" method="dialog" novalidate>
+    <h2 id="v-titre">Mettre de côté</h2>
+    <p id="v-obj"></p>
+    <div class="seg" role="radiogroup" aria-label="Sens" style="margin-top:12px">
+      <label><input type="radio" name="v-sens" value="1" checked><span>J'ajoute</span></label>
+      <label><input type="radio" name="v-sens" value="-1"><span>Je reprends</span></label>
+    </div>
+    <div class="champ">
+      <label for="v-montant">Montant</label>
+      <div class="montant-champ"><input id="v-montant" inputmode="numeric" autocomplete="off" placeholder="0"><span>F</span></div>
+      <p class="note-bas" id="v-eur" style="margin-top:6px"></p>
+    </div>
+    <div class="champ"><label for="v-date">Date</label><input type="date" id="v-date"></div>
+    <p class="erreur" id="v-err" role="alert"></p>
+    <div class="pied"><span class="flex"></span>
+      <button class="btn discret" type="button" data-fermer>Annuler</button>
+      <button class="btn" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ======== Remboursement entre membres d'un carnet partagé ======== -->
+<dialog id="dlg-rb" aria-labelledby="rb-titre">
+  <form id="f-rb" method="dialog" novalidate>
+    <h2 id="rb-titre">Marquer comme remboursé</h2>
+    <p id="rb-qui"></p>
+    <div class="champ">
+      <label for="rb-montant">Montant remboursé</label>
+      <div class="montant-champ"><input id="rb-montant" inputmode="numeric" autocomplete="off"><span>F</span></div>
+      <p class="note-bas" id="rb-eur" style="margin-top:6px"></p>
+    </div>
+    <div class="champ"><label for="rb-date">Date</label><input type="date" id="rb-date"></div>
+    <p class="erreur" id="rb-err" role="alert"></p>
+    <div class="pied"><span class="flex"></span>
+      <button class="btn discret" type="button" data-fermer>Annuler</button>
+      <button class="btn" type="submit">C'est remboursé</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ======== Photo en grand ======== -->
 <dialog id="dlg-photo" aria-label="Photo du ticket">
@@ -951,6 +1082,8 @@ function normaliser(d) {
   for (const c of n.categories) if (COULEURS_AVANT[c.id] === c.couleur) { const dep = CATEGORIES_DEPART.find(k => k[0] === c.id); if (dep) c.couleur = dep[2]; }
   if (!Array.isArray(n.operations)) n.operations = [];
   if (!Array.isArray(n.recurrentes)) n.recurrentes = [];
+  if (!Array.isArray(n.objectifs)) n.objectifs = [];
+  if (!Array.isArray(n.remboursements)) n.remboursements = [];
   if (!n.noms || typeof n.noms !== 'object') n.noms = {};
   if (!Array.isArray(n.membres)) n.membres = [state.moi.email];
   if (!n.nom) n.nom = 'Mon budget';
@@ -1269,6 +1402,8 @@ function afficherMois() {
   $('#bi-note').hidden = !aVenir;
   afficherComparaison(d, state.mois, t);
   afficherBilanPret(d);
+  afficherAlertes(d, t);
+  afficherObjectifs(d);
   // Carnet partagé : qui a payé quoi
   $('#b-qui').hidden = !partage();
   if (partage()) {
@@ -1288,6 +1423,7 @@ function afficherMois() {
         : ecart > 0 ? 'Tu as payé ' + F(ecart) + ' de plus que ta part (' + F(Math.round(part)) + ').'
         : 'Tu as payé ' + F(-ecart) + ' de moins que ta part (' + F(Math.round(part)) + ').';
     } else eq.hidden = true;
+    afficherDettes(d);
   }
   // Dernières opérations
   const der = $('#dernieres');
@@ -1370,6 +1506,233 @@ function afficherBilanPret(d) {
 function bilanVu() { try { localStorage.setItem(cleBilanVu(carnet().id, decalerMois(aujourdhui().slice(0, 7), -1)), '1'); } catch { /* sans stockage */ } }
 $('#cb-voir').addEventListener('click', () => { bilanVu(); state.mois = decalerMois(aujourdhui().slice(0, 7), -1); toutAfficher(); $('#b-bilan').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
 $('#cb-fermer').addEventListener('click', () => { bilanVu(); toutAfficher(); });
+
+/* =====================================================================
+   Alertes de budget : un bandeau en haut de l'onglet Mois (demande de Tuhiva, 07/12/2026)
+   ===================================================================== */
+const iconeAlerte = () => svgIcone('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>', 22);
+function afficherAlertes(d, t) {
+  const liste = d.categories.filter(c => c.type === 'depense' && c.plafond && !c.archivee && etatPlafond(t.parCat[c.id] || 0, c.plafond))
+    .map(c => ({ c, m: t.parCat[c.id] || 0, et: etatPlafond(t.parCat[c.id] || 0, c.plafond) }))
+    .sort((a, b) => b.m / b.c.plafond - a.m / a.c.plafond);
+  const ul = $('#alertes');
+  ul.textContent = '';
+  for (const { c, m, et } of liste) {
+    const texte = et === 'depasse'
+      ? [el('b', null, c.nom), ' : budget dépassé de ', el('b', null, F(m - c.plafond)), ' (' + pct(m, c.plafond) + ' %)']
+      : [el('b', null, c.nom), ' : ' + pct(m, c.plafond) + ' % du budget, il reste ', el('b', null, F(c.plafond - m))];
+    ul.append(el('li', null, el('button', { type: 'button', class: 'alerte-cat ' + et, onclick: () => voirCategorie(c.id) }, iconeAlerte(), el('span', null, ...texte), chevron())));
+  }
+  $('#b-alertes').hidden = !liste.length;
+  $('#vue-mois').classList.toggle('avec-alertes', liste.length > 0);
+}
+
+/* =====================================================================
+   Objectifs d'épargne : la jauge se remplit avec ce qu'on note avoir mis de côté
+   ===================================================================== */
+const mis = b => (b.versements || []).reduce((s, v) => s + v.montant, 0);
+const moisEntre = (de, a) => { const [y1, m1] = de.split('-').map(Number), [y2, m2] = a.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+function afficherObjectifs(d) {
+  const ul = $('#objectifs');
+  ul.textContent = '';
+  const courant = aujourdhui().slice(0, 7);
+  for (const b of d.objectifs) {
+    const total = mis(b), reste = b.cible - total, couleur = b.couleur || '#2F5D6B';
+    let conseil, fini = false;
+    if (reste <= 0) { conseil = 'Objectif atteint, bravo !'; fini = true; }
+    else if (b.echeance) {
+      const n = moisEntre(courant, b.echeance) + 1;
+      conseil = n <= 0 ? 'La date prévue (' + nomMois(b.echeance) + ') est passée : il manque ' + F(reste) + '.'
+        : 'Pour ' + nomMois(b.echeance) + ' : mettre ' + F(Math.ceil(reste / n / 100) * 100) + ' par mois' + (n > 1 ? ' pendant ' + n + ' mois.' : ' ce mois-ci.');
+    } else conseil = 'Il manque ' + F(reste) + '.';
+    ul.append(el('li', { class: 'objectif', style: '--c:' + couleur },
+      el('div', { class: 'haut' }, el('b', null, b.nom), el('span', { class: 'num' }, Math.min(999, pct(Math.max(0, total), b.cible)) + ' %')),
+      el('div', { class: 'jauge', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(b.cible), 'aria-valuenow': String(Math.max(0, total)), 'aria-label': b.nom },
+        el('i', { style: 'width:' + Math.max(0, Math.min(100, total / b.cible * 100)) + '%' })),
+      el('div', { class: 'mt num' }, el('b', null, F(total)), ' sur ' + F(b.cible) + ' ', el('small', null, '(' + EUR(total) + ' sur ' + EUR(b.cible) + ')')),
+      el('p', { class: 'conseil' + (fini ? ' fini' : '') }, conseil),
+      el('div', { class: 'boutons' },
+        el('button', { type: 'button', class: 'btn', onclick: () => ouvrirVersement(b.id) }, 'Mettre de côté'),
+        el('button', { type: 'button', class: 'btn discret', onclick: () => ouvrirObjectif(b.id) }, 'Modifier'))));
+  }
+  $('#obj-vide').hidden = d.objectifs.length > 0;
+}
+const objet = { id: null, vid: null };
+function remplirMontant(champ, eur) {
+  champ.addEventListener('input', e => {
+    const v = e.target.value.replace(/[^\d]/g, '');
+    e.target.value = v ? nf.format(Number(v.slice(0, 11))) : '';
+    const m = lireMontant(e.target.value);
+    if (eur) eur.textContent = m ? 'Soit ' + EUR(m) : '';
+  });
+}
+remplirMontant($('#e-cible'), $('#e-eur'));
+remplirMontant($('#v-montant'), $('#v-eur'));
+remplirMontant($('#rb-montant'), $('#rb-eur'));
+function ouvrirObjectif(id) {
+  const d = D(), b = id ? d.objectifs.find(x => x.id === id) : null;
+  objet.id = b ? b.id : null;
+  $('#e-titre').textContent = b ? 'Objectif' : 'Nouvel objectif';
+  $('#e-nom').value = b ? b.nom : '';
+  $('#e-cible').value = b ? nf.format(b.cible) : '';
+  $('#e-eur').textContent = b ? 'Soit ' + EUR(b.cible) : '';
+  const sel = $('#e-echeance'), courant = aujourdhui().slice(0, 7);
+  sel.textContent = '';
+  sel.append(el('option', { value: '' }, 'Pas de date'));
+  const mois = [];
+  for (let i = 0; i < 72; i++) mois.push(decalerMois(courant, i));
+  if (b && b.echeance && !mois.includes(b.echeance)) mois.unshift(b.echeance);
+  for (const m of mois) sel.append(el('option', { value: m, selected: b && b.echeance === m }, nomMois(m).replace(/^./, c => c.toUpperCase())));
+  const couleur = b && b.couleur ? b.couleur : PALETTE[(d.objectifs.length * 3 + 3) % PALETTE.length];
+  const z = $('#e-couleurs');
+  z.textContent = '';
+  PALETTE.forEach((p, i) => z.append(el('label', { title: 'Couleur ' + (i + 1) }, el('input', { type: 'radio', name: 'e-couleur', value: p, checked: p === couleur, 'aria-label': 'Couleur ' + (i + 1) }), el('span', { style: '--c:' + p }))));
+  const h = $('#e-hist');
+  h.textContent = '';
+  const vs = b ? (b.versements || []).slice().sort((x, y) => y.date.localeCompare(x.date)) : [];
+  for (const v of vs) {
+    h.append(el('li', null, el('span', null, el('b', { class: 'num' + (v.montant < 0 ? ' neg' : '') }, (v.montant < 0 ? 'Repris ' : 'Mis de côté ') + F(Math.abs(v.montant))),
+      el('small', null, fmtJourCourt.format(dateUtc(v.date)) + (partage() && v.par ? ' · ' + moiOuNom(v.par) : ''))),
+      el('button', { type: 'button', class: 'btn danger', onclick: async () => {
+        if (!await confirmer('Retirer cette ligne ?', (v.montant < 0 ? 'Repris ' : 'Mis de côté ') + F(Math.abs(v.montant)) + ' le ' + fmtJourCourt.format(dateUtc(v.date)) + '.', 'Retirer')) return;
+        modifier(dd => { const bb = dd.objectifs.find(x => x.id === b.id); if (bb) bb.versements = (bb.versements || []).filter(x => x.id !== v.id); });
+        ouvrirObjectif(b.id);
+      } }, 'Retirer')));
+  }
+  $('#e-hist-c').hidden = !vs.length;
+  $('#e-suppr').hidden = !b;
+  $('#e-err').textContent = '';
+  if (!$('#dlg-obj').open) $('#dlg-obj').showModal();
+}
+$('#b-nouvel-obj').addEventListener('click', () => ouvrirObjectif(null));
+$('#f-obj').addEventListener('submit', e => {
+  e.preventDefault();
+  const nom = $('#e-nom').value.trim().slice(0, 40), cible = lireMontant($('#e-cible').value);
+  if (!nom) { $('#e-err').textContent = 'Donne un nom à ton objectif.'; return; }
+  if (!cible) { $('#e-err').textContent = 'Indique le montant à atteindre.'; return; }
+  const ech = $('#e-echeance').value, couleur = (document.querySelector('input[name="e-couleur"]:checked') || {}).value || PALETTE[3];
+  const id = objet.id || nouvelId();
+  modifier(d => {
+    let b = d.objectifs.find(x => x.id === id);
+    if (!b) { b = { id, nom, cible, versements: [], cree: new Date().toISOString() }; d.objectifs.push(b); }
+    b.nom = nom; b.cible = cible; b.couleur = couleur;
+    if (ech) b.echeance = ech; else delete b.echeance;
+  });
+  $('#dlg-obj').close();
+  if (!objet.id) toast('Objectif créé. Touche « Mettre de côté » quand tu épargnes.');
+});
+$('#e-suppr').addEventListener('click', async () => {
+  const id = objet.id, b = D().objectifs.find(x => x.id === id);
+  if (!b) return;
+  $('#dlg-obj').close();
+  if (!await confirmer('Supprimer « ' + b.nom + ' » ?', 'L\'objectif et ce qui y a été noté disparaissent. Ton argent, lui, ne bouge pas.', 'Supprimer')) return;
+  modifier(d => { d.objectifs = d.objectifs.filter(x => x.id !== id); });
+});
+function ouvrirVersement(id) {
+  const b = D().objectifs.find(x => x.id === id);
+  if (!b) return;
+  objet.vid = id;
+  $('#v-obj').textContent = '« ' + b.nom + ' » : ' + F(mis(b)) + ' sur ' + F(b.cible) + '.';
+  document.querySelector('input[name="v-sens"][value="1"]').checked = true;
+  $('#v-montant').value = ''; $('#v-eur').textContent = '';
+  $('#v-date').value = aujourdhui();
+  $('#v-err').textContent = '';
+  $('#dlg-verse').showModal();
+  setTimeout(() => $('#v-montant').focus(), 50);
+}
+$('#f-verse').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = lireMontant($('#v-montant').value), date = $('#v-date').value || aujourdhui();
+  if (!m) { $('#v-err').textContent = 'Indique un montant.'; return; }
+  const sens = Number(document.querySelector('input[name="v-sens"]:checked').value), id = objet.vid;
+  const b = D().objectifs.find(x => x.id === id);
+  const avant = b ? mis(b) : 0;
+  modifier(d => {
+    const bb = d.objectifs.find(x => x.id === id);
+    if (!bb) return;
+    bb.versements = bb.versements || [];
+    const v = { id: nouvelId(), date, montant: sens * m };
+    if (partage()) v.par = state.moi.email;
+    bb.versements.push(v);
+  });
+  $('#dlg-verse').close();
+  if (b && sens > 0 && avant < b.cible && avant + m >= b.cible) toast('« ' + b.nom + ' » : objectif atteint, bravo !');
+  else if (b) toast(sens > 0 ? F(m) + ' mis de côté pour « ' + b.nom + ' ».' : F(m) + ' repris sur « ' + b.nom + ' ».');
+});
+
+/* =====================================================================
+   Carnet partagé : qui doit combien à qui (depuis le début, parts égales, moins les remboursements)
+   ===================================================================== */
+function comptes(d) {
+  const membres = d.membres.length ? d.membres : [d.proprietaire];
+  const sol = {};
+  for (const m of membres) sol[m] = 0;
+  for (const o of d.operations) {
+    if (o.type !== 'depense') continue;
+    const payeur = o.par || d.proprietaire;
+    sol[payeur] = (sol[payeur] || 0) + o.montant;
+    for (const m of membres) sol[m] -= o.montant / membres.length;
+  }
+  for (const r of d.remboursements) { sol[r.de] = (sol[r.de] || 0) + r.montant; sol[r.a] = (sol[r.a] || 0) - r.montant; }
+  // Le moins de virements possible : les plus gros débiteurs paient les plus gros créanciers
+  const deb = Object.entries(sol).filter(([, v]) => v < -0.5).map(([e, v]) => ({ e, v: -v })).sort((a, b) => b.v - a.v);
+  const cre = Object.entries(sol).filter(([, v]) => v > 0.5).map(([e, v]) => ({ e, v })).sort((a, b) => b.v - a.v);
+  const virements = [];
+  let i = 0, j = 0;
+  while (i < deb.length && j < cre.length) {
+    const m = Math.min(deb[i].v, cre[j].v);
+    if (Math.round(m) >= 1) virements.push({ de: deb[i].e, a: cre[j].e, montant: Math.round(m) });
+    deb[i].v -= m; cre[j].v -= m;
+    if (deb[i].v < 0.5) i++;
+    if (cre[j].v < 0.5) j++;
+  }
+  return virements;
+}
+function phraseDette(v) {
+  const moi = state.moi.email;
+  if (v.de === moi) return ['Tu dois ', el('b', { class: 'num' }, F(v.montant)), ' à ' + nomDe(v.a)];
+  if (v.a === moi) return [nomDe(v.de) + ' te doit ', el('b', { class: 'num' }, F(v.montant))];
+  return [nomDe(v.de) + ' doit ', el('b', { class: 'num' }, F(v.montant)), ' à ' + nomDe(v.a)];
+}
+function afficherDettes(d) {
+  const ul = $('#dettes');
+  ul.textContent = '';
+  const vs = comptes(d);
+  for (const v of vs) ul.append(el('li', null, el('span', null, ...phraseDette(v)),
+    el('button', { type: 'button', class: 'btn sec', onclick: () => ouvrirRemboursement(v) }, 'Remboursé')));
+  if (!vs.length) ul.append(el('li', null, el('span', { class: 'ok' }, 'Les comptes sont à jour : personne ne doit rien.')));
+  const h = $('#rb-hist');
+  h.textContent = '';
+  const rbs = d.remboursements.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
+  for (const r of rbs) h.append(el('li', null, el('span', null, moiOuNom(r.de) + ' → ' + moiOuNom(r.a).replace(/^Toi$/, 'toi') + ' : ', el('b', { class: 'num' }, F(r.montant)),
+    el('small', null, ' · ' + fmtJourCourt.format(dateUtc(r.date)))),
+    el('button', { type: 'button', class: 'btn danger', onclick: async () => {
+      if (!await confirmer('Annuler ce remboursement ?', moiOuNom(r.de) + ' → ' + moiOuNom(r.a) + ' : ' + F(r.montant) + '. La somme redevient due.', 'Annuler le remboursement')) return;
+      modifier(dd => { dd.remboursements = dd.remboursements.filter(x => x.id !== r.id); });
+    } }, 'Annuler')));
+  $('#rb-hist-c').hidden = !rbs.length;
+}
+const rb = { v: null };
+function ouvrirRemboursement(v) {
+  rb.v = v;
+  const p = $('#rb-qui');
+  p.textContent = '';
+  p.append(...phraseDette(v), '. Si ce n\'est qu\'une partie, change le montant.');
+  $('#rb-montant').value = nf.format(v.montant);
+  $('#rb-eur').textContent = 'Soit ' + EUR(v.montant);
+  $('#rb-date').value = aujourdhui();
+  $('#rb-err').textContent = '';
+  $('#dlg-rb').showModal();
+}
+$('#f-rb').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = lireMontant($('#rb-montant').value), v = rb.v;
+  if (!m) { $('#rb-err').textContent = 'Indique le montant remboursé.'; return; }
+  const r = { id: nouvelId(), de: v.de, a: v.a, montant: m, date: $('#rb-date').value || aujourdhui(), cree: new Date().toISOString() };
+  modifier(d => { d.remboursements.push(r); });
+  $('#dlg-rb').close();
+  toast('Remboursement noté.');
+});
 
 const filtre = { cat: '', texte: '' };
 function voirCategorie(id) { filtre.cat = id; filtre.texte = ''; $('#f-texte').value = ''; location.hash = '#operations'; }
@@ -1751,6 +2114,9 @@ function ouvrirOp(id) {
     info.textContent = (info.textContent ? info.textContent + ' ' : '') + 'Notée par ' + nomDe(o.par) + '.';
   }
   $('#o-photo-c').hidden = state.mode !== 'serveur';
+  saisie.lecture = (saisie.lecture || 0) + 1;
+  saisie.dateDepart = $('#o-date').value;
+  $('#o-lecture').hidden = true;
   afficherPhoto();
   $('#o-suppr').hidden = !o;
   $('#o-err').textContent = '';
@@ -1806,9 +2172,41 @@ $('#o-photo').addEventListener('change', async e => {
     if (saisie.photoEnvoi) URL.revokeObjectURL(saisie.photoEnvoi.url);
     saisie.photoEnvoi = { blob, url: URL.createObjectURL(blob) };
     afficherPhoto();
-  } catch { $('#o-err').textContent = 'Cette image ne s\'ouvre pas. Essaie avec une autre photo.'; }
+  } catch { $('#o-err').textContent = 'Cette image ne s\'ouvre pas. Essaie avec une autre photo.'; return; }
+  // Nouvelle dépense : Claude lit le ticket et remplit la fiche (demande de Tuhiva, 07/12/2026)
+  if (!saisie.id && state.mode === 'serveur' && state.ia) lireTicket(saisie.photoEnvoi.blob);
 });
+async function lireTicket(blob) {
+  const jeton = ++saisie.lecture, z = $('#o-lecture');
+  const montrer = (cls, ...texte) => { z.hidden = false; z.className = 'lecture ' + cls; z.textContent = ''; z.append(...texte); };
+  montrer('', el('span', { class: 'rond', 'aria-hidden': 'true' }), 'Lecture du ticket…');
+  try {
+    const r = await fetch('api/import', { method: 'POST', credentials: 'same-origin', headers: ENTETES,
+      body: JSON.stringify({ carnet: carnet().id, fichiers: [{ type: 'image/jpeg', data: await versBase64(blob) }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (jeton !== saisie.lecture || !$('#dlg-op').open) return;
+    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+    const ops = (j.operations || []).filter(o => o.type === typeOp());
+    const o = ops[0];
+    if (!o) { montrer('ko', 'Je n\'ai pas trouvé de montant sur cette photo. Remplis la fiche à la main.'); return; }
+    if (!lireMontant($('#o-montant').value)) { $('#o-montant').value = nf.format(o.montant); majEuros(); }
+    if ($('#o-date').value === saisie.dateDepart) $('#o-date').value = o.date;
+    if (!$('#o-note').value.trim() && o.note) $('#o-note').value = o.note;
+    if (!document.querySelector('input[name="o-cat"]:checked')) {
+      const c = document.querySelector('input[name="o-cat"][value="' + CSS.escape(o.cat) + '"]');
+      if (c) c.checked = true;
+    }
+    if (o.moyen) { const m = document.querySelector('input[name="o-moyen"][value="' + CSS.escape(o.moyen) + '"]'); if (m) m.checked = true; }
+    const plus = ops.length > 1 ? [' Il y a ' + ops.length + ' achats sur ce document : ', el('button', { class: 'lien', type: 'button', onclick: () => { $('#dlg-op').close(); ouvrirImport(); } }, 'les importer d\'un coup')] : [];
+    montrer('ok', 'Rempli d\'après le ticket. Vérifie avant d\'enregistrer.', ...plus);
+  } catch (x) {
+    if (jeton !== saisie.lecture) return;
+    montrer('ko', 'Lecture impossible (' + (x.message === 'Failed to fetch' ? 'pas de connexion' : x.message) + '). Remplis la fiche à la main.');
+  }
+}
 $('#o-photo-x').addEventListener('click', () => {
+  saisie.lecture = (saisie.lecture || 0) + 1;
+  $('#o-lecture').hidden = true;
   if (saisie.photoEnvoi) URL.revokeObjectURL(saisie.photoEnvoi.url);
   saisie.photoEnvoi = null; saisie.photo = null;
   afficherPhoto();

@@ -419,6 +419,54 @@ def valide(data):
         s = r.get("sautes", [])
         if not isinstance(s, list) or len(s) > 2000 or any(not isinstance(m, str) or not MOIS.match(m) for m in s):
             return f"mois sautés invalides : {r['id']}"
+    # Objectifs d'épargne (demande de Tuhiva, 07/12/2026) : la jauge se remplit avec les versements notés à la main
+    objs = data.get("objectifs", [])
+    if not isinstance(objs, list) or len(objs) > 50:
+        return "objectifs d'épargne invalides"
+    vus = set()
+    for b in objs:
+        if not isinstance(b, dict) or set(b) - {"id", "nom", "cible", "echeance", "couleur", "versements", "cree"}:
+            return "objectif invalide"
+        if not isinstance(b.get("id"), str) or not ID.match(b["id"]) or b["id"] in vus:
+            return "identifiant d'objectif invalide"
+        vus.add(b["id"])
+        if not texte_ok(b.get("nom"), 40, vide=False) or not entier_ok(b.get("cible"), 1, MONTANT_MAX):
+            return f"objectif invalide : {b['id']}"
+        if "echeance" in b and (not isinstance(b["echeance"], str) or not MOIS.match(b["echeance"])):
+            return f"échéance invalide : {b['id']}"
+        if "couleur" in b and (not isinstance(b["couleur"], str) or not COULEUR.match(b["couleur"])):
+            return f"couleur invalide : {b['id']}"
+        if "cree" in b and not texte_ok(b["cree"], 40):
+            return f"objectif invalide : {b['id']}"
+        vs = b.get("versements", [])
+        if not isinstance(vs, list) or len(vs) > 5000:
+            return f"versements invalides : {b['id']}"
+        for v in vs:
+            if not isinstance(v, dict) or set(v) - {"id", "date", "montant", "par", "note"} or not isinstance(v.get("id"), str) or not ID.match(v["id"]):
+                return f"versement invalide : {b['id']}"
+            if not entier_ok(v.get("montant"), -MONTANT_MAX, MONTANT_MAX) or v["montant"] == 0 or not date_correcte(v.get("date")):
+                return f"versement invalide : {b['id']}"
+            if "par" in v and (not isinstance(v["par"], str) or not EMAIL.match(v["par"])):
+                return f"versement invalide : {b['id']}"
+            if "note" in v and not texte_ok(v["note"], 200):
+                return f"versement invalide : {b['id']}"
+    # Remboursements entre membres d'un carnet partagé (« Marquer comme remboursé »)
+    rbs = data.get("remboursements", [])
+    if not isinstance(rbs, list) or len(rbs) > 5000:
+        return "remboursements invalides"
+    vus = set()
+    for r in rbs:
+        if not isinstance(r, dict) or set(r) - {"id", "de", "a", "montant", "date", "cree"}:
+            return "remboursement invalide"
+        if not isinstance(r.get("id"), str) or not ID.match(r["id"]) or r["id"] in vus:
+            return "identifiant de remboursement invalide"
+        vus.add(r["id"])
+        if any(not isinstance(r.get(k), str) or not EMAIL.match(r[k]) for k in ("de", "a")) or r["de"] == r["a"]:
+            return f"remboursement invalide : {r['id']}"
+        if not entier_ok(r.get("montant"), 1, MONTANT_MAX) or not date_correcte(r.get("date")):
+            return f"remboursement invalide : {r['id']}"
+        if "cree" in r and not texte_ok(r["cree"], 40):
+            return f"remboursement invalide : {r['id']}"
     noms = data.get("noms", {})
     if not isinstance(noms, dict) or len(noms) > 50 or any(not texte_ok(v, 60) for v in noms.values()):
         return "noms invalides"
@@ -443,7 +491,7 @@ def ranger(data):
     data = dict(data)
     data["operations"] = sorted(data["operations"], key=lambda o: (o["date"], o.get("cree", ""), o["id"]))
     return {k: data[k] for k in ("version", "nom", "type", "proprietaire", "membres", "noms", "categories",
-                                 "operations", "recurrentes") if k in data}
+                                 "operations", "recurrentes", "objectifs", "remboursements") if k in data}
 
 
 def nettoyer_photos(cid, data):

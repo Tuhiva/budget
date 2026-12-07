@@ -160,6 +160,10 @@ def exemple(base):
     d["recurrentes"] = [{"id": "r1", "type": "depense", "montant": 80000, "cat": "logement", "jour": 5, "debut": "2026-12", "note": "Loyer",
                          "moyen": "virement", "sautes": []}]
     d["categories"][1]["plafond"] = 60000
+    d["objectifs"] = [{"id": "e1", "nom": "Voyage", "cible": 300000, "echeance": "2027-07", "couleur": "#2F5D6B",
+                       "versements": [{"id": "v1", "date": "2026-12-04", "montant": 20000, "par": "tuhiva@msn.com"},
+                                      {"id": "v2", "date": "2026-12-06", "montant": -5000}]}]
+    d["remboursements"] = [{"id": "b1", "de": "naea@exemple.pf", "a": "tuhiva@msn.com", "montant": 6000, "date": "2026-12-06"}]
     return d
 
 
@@ -209,13 +213,20 @@ for env in ("prod", "test"):
                         (faux(lambda d: d["operations"][0].update(autre=1)), "champ inconnu"),
                         (faux(lambda d: d["recurrentes"][0].update(jour=32)), "jour 32"),
                         (faux(lambda d: d["categories"][0].update(couleur="rouge")), "couleur invalide"),
-                        (faux(lambda d: d.update(nom="")), "nom vide")):
+                        (faux(lambda d: d.update(nom="")), "nom vide"),
+                        (faux(lambda d: d["objectifs"][0].update(cible=0)), "objectif à 0"),
+                        (faux(lambda d: d["objectifs"][0].update(echeance="juillet")), "échéance invalide"),
+                        (faux(lambda d: d["objectifs"][0]["versements"][0].update(montant=0)), "versement nul"),
+                        (faux(lambda d: d["objectifs"][0]["versements"][0].update(date="2026-13-01")), "versement mal daté"),
+                        (faux(lambda d: d["remboursements"][0].update(a="naea@exemple.pf")), "remboursement à soi-même"),
+                        (faux(lambda d: d["remboursements"][0].update(montant=-1)), "remboursement négatif")):
             code, _, _, _ = appel(port, f"/api/carnets/{perso}", "PUT", {"rev": 1, "data": d}, TUHIVA)
             verifier(code == 400, x + f"des données invalides sont acceptées ({quoi}, {code})")
         code, j = donnees_de(port, TUHIVA)
         relu = j["carnets"][0]["data"]
         verifier(j["carnets"][0]["rev"] == 1 and [o["id"] for o in relu["operations"]] == ["o2", "o1", "o3"]
-                 and relu["categories"][1].get("plafond") == 60000, x + f"les données relues ne sont pas les bonnes : {relu}")
+                 and relu["categories"][1].get("plafond") == 60000 and relu.get("objectifs", [{}])[0].get("cible") == 300000
+                 and len(relu["objectifs"][0]["versements"]) == 2 and relu.get("remboursements", [{}])[0].get("montant") == 6000, x + f"les données relues ne sont pas les bonnes : {relu}")
         # Un autre compte ne voit pas le carnet de Tuhiva et ne peut pas l'écrire
         code, j = donnees_de(port, NAEA)
         verifier(code == 200 and len(j["carnets"]) == 1 and j["carnets"][0]["id"] != perso and "Carrefour" not in json.dumps(j),

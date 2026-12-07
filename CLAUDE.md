@@ -28,6 +28,15 @@ Choix de Tuhiva (03/12/2026) :
 - Onglet Graphiques : « Catégories comptées » (bloc repliable en haut, demande de Tuhiva le 03/12/2026) pour retirer des catégories de dépenses des 3 graphiques (sur téléphone) ; sur grand écran ce bloc est caché et ce sont des coches devant chaque catégorie de « Répartition » (les retirées restent listées, barrées) ; réglage gardé dans le navigateur, par carnet (`budget-graph-masquees-<id>`), ne change pas les données.
 - Carnet partagé, onglet Mois : « Qui a payé » et la part de chacun (dépenses divisées à parts égales).
 
+## Ajouts du 07/12/2026 (demande de Tuhiva, idées 1 à 6)
+
+- **Photo du ticket lue** : dans la fiche d'ajout d'une dépense, la photo ajoutée est envoyée à `POST /api/import` (si la clé est là) ; la fiche est remplie (montant et note s'ils sont vides, date si elle n'a pas été changée, catégorie si aucune, moyen). Compte dans les 20 lectures par jour.
+- **Alertes** : bandeau en haut de l'onglet Mois (`afficherAlertes`) pour chaque catégorie à 80 % (`SEUIL_PROCHE`) ou plus de son budget ; toucher = ses dépenses.
+- **Épargne** : `objectifs[{id, nom, cible, echeance? "AAAA-MM", couleur?, versements[{id, date, montant (négatif = repris), par?, note?}], cree?}]`, jauge remplie à la main (« Mettre de côté », choix de Tuhiva), conseil « X par mois » jusqu'à l'échéance. Ne compte pas dans les dépenses.
+- **Bilan du mois** : comparaison avec le mois d'avant dans « Bilan du mois » (mois en cours : comparé à la même date), carte « Ton bilan de … est prêt » du 1er au 10 (gardée fermée dans le navigateur, `budget-bilan-vu-<carnet>-<mois>`).
+- **Qui doit combien à qui** (carnet partagé) : depuis le début, dépenses à parts égales entre les membres actuels, moins `remboursements[{id, de, a, montant, date, cree?}]` (« Remboursé », annulable). `comptes()` donne le moins de virements possible.
+- **Export** (Réglages) : période (mois affiché, année, tout, dates) ; Excel = vrai `.xlsx` écrit dans la page (zip sans compression, feuilles « Opérations » et « Par catégorie ») ; PDF = résumé `#impression` mis en page pour l'impression (`@media print`), puis `window.print()` (« Enregistrer en PDF »).
+
 ## Import de relevés et tickets, lus par Claude (demande de Tuhiva, 04/12/2026)
 
 - Bouton « Importer un relevé ou un ticket » (onglet Dépenses, et lien dans la fiche d'ajout) : 1 à 5 PDF ou photos (`IA_FICHIERS`), `POST /api/import` `{carnet, fichiers:[{type, nom, donnees base64}]}`. Le serveur appelle l'API Claude comme le ferry (`/v1/messages`, `anthropic-version 2023-06-01`, modèle `IA_MODELE`, variable `BUDGET_AI_MODEL`) et renvoie des propositions `{operations, ecartees, doutes}` ; **il n'écrit rien**. La page les montre (cocher, corriger note, montant, date, catégorie ; doublon probable = même date, montant et type, pas coché) et les ajoute par `modifier()`.
