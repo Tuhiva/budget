@@ -124,6 +124,54 @@ section.vue{display:flex;flex-direction:column;gap:14px;padding-top:10px}
 .qui li + li{border-top:1px solid var(--line)}
 .equilibre{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:15px;font-weight:500}
 
+/* Bilan : comparaison avec le mois d'avant, carte « bilan prêt » */
+.compare{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.cmp-t{margin:0 0 4px;font-size:15px}
+.cmp-t b{font-weight:700}
+.compare ul{list-style:none;margin:0;padding:0;font-size:14.5px}
+.compare li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.compare li span.n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compare li b{font-weight:600;white-space:nowrap}
+.hausse{color:var(--danger)}
+.baisse{color:var(--revenu)}
+.carte-bilan{background:var(--mer);color:#fff;position:relative;overflow:hidden;padding-bottom:26px}
+.carte-bilan::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:var(--tapa);background-size:10px 10px}
+.carte-bilan .cb-sur{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ocre);font-weight:700}
+.carte-bilan h2{color:#fff;margin:2px 0 6px}
+.carte-bilan p{margin:0;color:var(--mer-doux)}
+.carte-bilan p b{color:#fff}
+.carte-bilan .btn{background:var(--ocre);color:var(--ink)}
+.carte-bilan .btn.discret{background:transparent;color:var(--mer-doux)}
+
+/* Export */
+.x-choix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.x-choix .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:14px 16px}
+.x-choix .btn b{font:700 20px/1.1 var(--cond)}
+.x-choix .btn span{font-size:13.5px;font-weight:500;color:var(--ink-2)}
+#impression{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{background:#fff !important;padding:0 !important}
+  body > *:not(#impression){display:none !important}
+  #impression{display:block;color:#000;font:11pt/1.4 var(--txt)}
+  #impression h1{font:700 20pt/1.2 var(--cond);margin:0}
+  #impression .st{margin:2pt 0 10pt;color:#555}
+  #impression .frise{height:6pt;background:var(--tapa);background-size:8pt 8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0 0 12pt}
+  #impression h2{font:600 13pt/1.2 var(--cond);margin:16pt 0 6pt}
+  #impression .tot{display:flex;gap:10pt}
+  #impression .tot div{flex:1;border:1px solid #ccc;border-radius:6pt;padding:6pt 8pt}
+  #impression .tot b{display:block;font-size:14pt}
+  #impression .tot small,#impression td small{color:#666}
+  #impression table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #impression th{text-align:left;border-bottom:1.5px solid #000;padding:3pt 4pt}
+  #impression td{border-bottom:1px solid #ddd;padding:3pt 4pt;vertical-align:top}
+  #impression tr{break-inside:avoid}
+  #impression .d{text-align:right;white-space:nowrap}
+  #impression .rv{color:#3b5a2a}
+  #impression .pt{display:inline-block;width:8pt;height:8pt;border-radius:4pt;margin-right:4pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #impression .pied-i{margin-top:14pt;font-size:8.5pt;color:#777}
+}
+
 /* Liste des opérations */
 .recherche{display:flex;gap:8px;flex-wrap:wrap}
 .recherche input,.recherche select{flex:1 1 160px;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;background:#fff;height:46px}
@@ -352,6 +400,8 @@ dialog.large{width:min(640px,100%)}
   #vue-mois > *,#vue-graphiques > *,#vue-reglages > *{grid-column:1}
   #vue-mois > .droite,#vue-graphiques > .droite,#vue-reglages > .droite{grid-column:2}
   #b-cats{grid-row:1 / span 3}
+  #vue-mois > #b-bilan-pret{grid-column:1 / -1;grid-row:1}
+  #vue-mois.avec-bilan #b-cats{grid-row:2 / span 3}
   #b-filtre{display:none}
   #b-repart{grid-row:1 / span 2}
   .repart .coche{display:block;flex:none;width:17px;height:17px;margin:0;accent-color:var(--mer);cursor:pointer}
@@ -420,6 +470,12 @@ dialog.large{width:min(640px,100%)}
 <main>
   <!-- ======== Le mois ======== -->
   <section class="vue" id="vue-mois" aria-label="Le mois">
+    <div class="bloc carte-bilan" id="b-bilan-pret" hidden>
+      <p class="cb-sur">Le mois est fini</p>
+      <h2 id="cb-titre">Ton bilan est prêt</h2>
+      <p id="cb-texte"></p>
+      <div class="actions"><button class="btn" type="button" id="cb-voir">Voir le bilan</button><button class="btn discret" type="button" id="cb-fermer">Plus tard</button></div>
+    </div>
     <div class="bloc" id="b-cats">
       <h2>Par catégorie</h2>
       <ul class="cats" id="cats"></ul>
@@ -433,6 +489,10 @@ dialog.large{width:min(640px,100%)}
         <div id="bi-reste-c"><b class="num" id="bi-reste"></b><span id="bi-reste-l">il reste</span></div>
       </div>
       <p class="note-bas" id="bi-note"></p>
+      <div class="compare" id="bi-comp" hidden>
+        <p class="cmp-t" id="bi-comp-t"></p>
+        <ul id="bi-comp-l"></ul>
+      </div>
     </div>
     <div class="bloc droite" id="b-qui" hidden>
       <h2>Qui a payé</h2>
@@ -522,8 +582,8 @@ dialog.large{width:min(640px,100%)}
     </div>
     <div class="bloc droite">
       <h2>Exporter</h2>
-      <p class="note-bas" style="margin-top:0">Toutes les opérations de ce carnet dans un fichier pour Excel ou Numbers.</p>
-      <div class="actions"><button class="btn sec" type="button" id="b-export">Télécharger le fichier</button></div>
+      <p class="note-bas" style="margin-top:0">Tes opérations dans un tableau Excel, ou un résumé à garder ou imprimer en PDF.</p>
+      <div class="actions"><button class="btn sec" type="button" id="b-export">Exporter…</button></div>
     </div>
   </section>
   <p class="pied-compte" id="pied-compte" hidden><span id="pc-nom"></span><button class="lien" type="button" id="b-deconnexion">Se déconnecter</button></p>
@@ -637,6 +697,37 @@ dialog.large{width:min(640px,100%)}
     </div>
   </form>
 </dialog>
+
+<!-- ======== Export (Excel ou PDF) ======== -->
+<dialog id="dlg-export" aria-labelledby="x-titre">
+  <form id="f-export" method="dialog" novalidate>
+    <h2 id="x-titre">Exporter</h2>
+    <p id="x-carnet"></p>
+    <div class="champ">
+      <span class="etiquette" id="x-per-l">Période</span>
+      <div class="puces" role="radiogroup" aria-labelledby="x-per-l" id="x-periodes">
+        <label><input type="radio" name="x-per" value="mois" checked><span id="x-per-mois">Ce mois</span></label>
+        <label><input type="radio" name="x-per" value="annee"><span id="x-per-annee">Cette année</span></label>
+        <label><input type="radio" name="x-per" value="tout"><span>Tout</span></label>
+        <label><input type="radio" name="x-per" value="choix"><span>Choisir les dates</span></label>
+      </div>
+    </div>
+    <div class="deux" id="x-dates" hidden>
+      <div class="champ"><label for="x-de">Du</label><input type="date" id="x-de"></div>
+      <div class="champ"><label for="x-a">Au</label><input type="date" id="x-a"></div>
+    </div>
+    <p class="note-bas" id="x-info"></p>
+    <p class="erreur" id="x-err" role="alert"></p>
+    <div class="x-choix">
+      <button class="btn sec" type="button" id="x-excel"><b>Excel</b><span>Toutes les opérations, en tableau</span></button>
+      <button class="btn sec" type="button" id="x-pdf"><b>PDF</b><span>Un résumé : totaux, catégories, opérations</span></button>
+    </div>
+    <div class="pied"><span class="flex"></span><button class="btn discret" type="button" data-fermer>Fermer</button></div>
+  </form>
+</dialog>
+
+<!-- ======== Résumé à imprimer ou enregistrer en PDF (rempli au moment de l'export) ======== -->
+<div id="impression" aria-hidden="true"></div>
 
 <!-- ======== Photo en grand ======== -->
 <dialog id="dlg-photo" aria-label="Photo du ticket">
@@ -1176,6 +1267,8 @@ function afficherMois() {
   const aVenir = prevues.filter(r => r.type === 'depense').reduce((s, r) => s + r.montant, 0);
   $('#bi-note').textContent = aVenir ? 'Encore prévu ce mois-ci (chaque mois) : ' + F(aVenir) + ' de dépenses.' : '';
   $('#bi-note').hidden = !aVenir;
+  afficherComparaison(d, state.mois, t);
+  afficherBilanPret(d);
   // Carnet partagé : qui a payé quoi
   $('#b-qui').hidden = !partage();
   if (partage()) {
@@ -1204,6 +1297,79 @@ function afficherMois() {
   der.hidden = !dernieres.length;
   $('#dernieres-vide').hidden = dernieres.length > 0;
 }
+
+/* Bilan : comparaison avec le mois d'avant (demande de Tuhiva, 07/12/2026) */
+const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + F(Math.abs(n));
+function comparaison(d, m) {
+  const t = totaux(d, m), avant = decalerMois(m, -1), ta = totaux(d, avant);
+  // Mois en cours : on compare au mois d'avant à la même date (sinon un début de mois paraît toujours en forte baisse)
+  const auj = aujourdhui(), enCours = m === auj.slice(0, 7);
+  if (enCours) {
+    const jour = Math.min(Number(auj.slice(8)), joursDansMois(avant));
+    ta.ops = ta.ops.filter(o => Number(o.date.slice(8)) <= jour);
+    ta.dep = ta.ops.filter(o => o.type === 'depense').reduce((s, o) => s + o.montant, 0);
+    ta.parCat = {};
+    for (const o of ta.ops) ta.parCat[o.cat] = (ta.parCat[o.cat] || 0) + o.montant;
+    ta.jour = jour;
+  }
+  const lignes = [];
+  for (const c of d.categories.filter(k => k.type === 'depense')) {
+    const a = ta.parCat[c.id] || 0, b = t.parCat[c.id] || 0, ecart = b - a;
+    if (Math.abs(ecart) >= 1000) lignes.push({ c, a, b, ecart });
+  }
+  lignes.sort((x, y) => Math.abs(y.ecart) - Math.abs(x.ecart));
+  return { t, ta, avant, lignes };
+}
+function afficherComparaison(d, m, t) {
+  const bloc = $('#bi-comp');
+  const r = comparaison(d, m);
+  if (!r.ta.ops.length || !t.ops.length) { bloc.hidden = true; return; }
+  bloc.hidden = false;
+  const nomAvant = r.ta.jour ? 'la même date en ' + fmtMoisSeul.format(dateUtc(r.avant + '-01')) + ' (le ' + (r.ta.jour === 1 ? '1er' : r.ta.jour) + ')'
+    : fmtMoisSeul.format(dateUtc(r.avant + '-01'));
+  const ecart = t.dep - r.ta.dep;
+  const titre = $('#bi-comp-t');
+  titre.textContent = '';
+  if (Math.abs(ecart) < 1000) titre.append('Dépenses à peu près comme ' + (r.ta.jour ? 'à ' : 'en ') + nomAvant + ' (' + F(r.ta.dep) + ').');
+  else titre.append('Par rapport à ' + nomAvant + ' : ', el('b', { class: ecart > 0 ? 'hausse' : 'baisse' }, signe(ecart)),
+    ' de dépenses' + (r.ta.dep ? ' (' + (ecart > 0 ? '+' : '−') + Math.abs(pct(ecart, r.ta.dep)) + ' %)' : '') + '.');
+  const ul = $('#bi-comp-l');
+  ul.textContent = '';
+  for (const l of r.lignes.slice(0, 4)) {
+    ul.append(el('li', null, el('span', { class: 'pastille petite', style: '--c:' + l.c.couleur, 'aria-hidden': 'true' }),
+      el('span', { class: 'n' }, l.c.nom), el('b', { class: 'num ' + (l.ecart > 0 ? 'hausse' : 'baisse') }, signe(l.ecart))));
+  }
+}
+// Début de mois : une carte propose le bilan du mois qui vient de finir (jusqu'au 10, ou jusqu'à « Plus tard »)
+const cleBilanVu = (cid, m) => 'budget-bilan-vu-' + cid + '-' + m;
+function afficherBilanPret(d) {
+  const carte = $('#b-bilan-pret');
+  const auj = aujourdhui(), courant = auj.slice(0, 7), passe = decalerMois(courant, -1);
+  let vu = false;
+  try { vu = !!localStorage.getItem(cleBilanVu(carnet().id, passe)); } catch { /* sans stockage */ }
+  const t = totaux(d, passe);
+  const montrer = state.mois === courant && Number(auj.slice(8)) <= 10 && !vu && t.ops.length > 0;
+  carte.hidden = !montrer;
+  $('#vue-mois').classList.toggle('avec-bilan', montrer);
+  if (!montrer) return;
+  const nom = fmtMoisSeul.format(dateUtc(passe + '-01'));
+  $('#cb-titre').textContent = 'Ton bilan de ' + nom + ' est prêt';
+  const r = comparaison(d, passe), p = $('#cb-texte');
+  p.textContent = '';
+  p.append('Tu as dépensé ', el('b', { text: F(t.dep) }));
+  if (r.ta.dep) {
+    const e = t.dep - r.ta.dep;
+    p.append(Math.abs(e) < 1000 ? ', comme le mois d\'avant' : ', ' + (e > 0 ? 'soit ' + F(e) + ' de plus' : 'soit ' + F(-e) + ' de moins') + ' que le mois d\'avant');
+  }
+  p.append('.');
+  if (t.rev) {
+    const s = t.rev - t.dep;
+    p.append(' ', s >= 0 ? 'Il te reste ' : 'Tu as dépensé ', el('b', { text: F(Math.abs(s)) }), s >= 0 ? ' sur tes revenus.' : ' de plus que tes revenus.');
+  }
+}
+function bilanVu() { try { localStorage.setItem(cleBilanVu(carnet().id, decalerMois(aujourdhui().slice(0, 7), -1)), '1'); } catch { /* sans stockage */ } }
+$('#cb-voir').addEventListener('click', () => { bilanVu(); state.mois = decalerMois(aujourdhui().slice(0, 7), -1); toutAfficher(); $('#b-bilan').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+$('#cb-fermer').addEventListener('click', () => { bilanVu(); toutAfficher(); });
 
 const filtre = { cat: '', texte: '' };
 function voirCategorie(id) { filtre.cat = id; filtre.texte = ''; $('#f-texte').value = ''; location.hash = '#operations'; }
@@ -2134,19 +2300,224 @@ async function quitterCarnet() {
 }
 
 /* Export pour un tableur (séparateur « ; », comme Excel en français) */
+/* =====================================================================
+   Export Excel (.xlsx) et PDF (résumé imprimé) — demande de Tuhiva, 07/12/2026
+   ===================================================================== */
+const exp = { per: 'mois' };
+function periodeExport() {
+  const m = state.mois, an = m.slice(0, 4);
+  if (exp.per === 'mois') return { de: m + '-01', a: m + '-' + pad(joursDansMois(m)), nom: nomMois(m), fichier: m, mois: m };
+  if (exp.per === 'annee') return { de: an + '-01-01', a: an + '-12-31', nom: 'année ' + an, fichier: an };
+  if (exp.per === 'tout') return { de: '0000-01-01', a: '9999-12-31', nom: 'toutes les opérations', fichier: 'tout' };
+  let de = $('#x-de').value, a = $('#x-a').value;
+  if (!de || !a) return null;
+  if (de > a) [de, a] = [a, de];
+  return { de, a, nom: 'du ' + fmtJourCourt.format(dateUtc(de)) + ' au ' + fmtJourCourt.format(dateUtc(a)), fichier: de + '_' + a };
+}
+const opsPeriode = (d, p) => d.operations.filter(o => o.date >= p.de && o.date <= p.a)
+  .sort((x, y) => x.date.localeCompare(y.date) || (x.cree || '').localeCompare(y.cree || ''));
+const slug = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'carnet';
+const arrondiEur = n => Math.round(n * PARITE_EUR * 100) / 100;
+
+function majExport() {
+  $('#x-per-mois').textContent = nomMois(state.mois).replace(/^./, c => c.toUpperCase());
+  $('#x-per-annee').textContent = 'Année ' + state.mois.slice(0, 4);
+  $('#x-dates').hidden = exp.per !== 'choix';
+  const p = periodeExport();
+  $('#x-err').textContent = '';
+  if (!p) { $('#x-info').textContent = 'Choisis les deux dates.'; $('#x-excel').disabled = $('#x-pdf').disabled = true; return; }
+  const n = opsPeriode(D(), p).length;
+  $('#x-info').textContent = n ? pluriel(n, '1 opération', n + ' opérations') + ' sur cette période.' : 'Aucune opération sur cette période.';
+  $('#x-excel').disabled = $('#x-pdf').disabled = !n;
+}
 $('#b-export').addEventListener('click', () => {
-  const d = D();
-  const champ = v => { const t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const lignes = [['Date', 'Type', 'Catégorie', 'Montant (F)', 'Moyen de paiement', 'Note', 'Payé par', 'Chaque mois'].join(';')];
-  for (const o of d.operations.slice().sort((a, b) => a.date.localeCompare(b.date))) {
-    const c = catPar(o.cat);
-    lignes.push([o.date.split('-').reverse().join('/'), o.type === 'revenu' ? 'Revenu' : 'Dépense', c ? c.nom : '', o.montant,
-      o.moyen ? MOYENS[o.moyen] : '', o.note || '', o.par ? nomDe(o.par) : '', o.rec ? 'oui' : ''].map(champ).join(';'));
+  exp.per = 'mois';
+  document.querySelector('input[name="x-per"][value="mois"]').checked = true;
+  $('#x-de').value = state.mois + '-01';
+  $('#x-a').value = aujourdhui();
+  $('#x-carnet').textContent = 'Carnet « ' + D().nom + ' ».';
+  majExport();
+  $('#dlg-export').showModal();
+});
+document.querySelectorAll('input[name="x-per"]').forEach(r => r.addEventListener('change', () => { exp.per = r.value; majExport(); }));
+$('#x-de').addEventListener('change', majExport);
+$('#x-a').addEventListener('change', majExport);
+
+/* --- Fichier Excel : un .xlsx écrit à la main (un zip de fichiers XML), sans bibliothèque --- */
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(fichiers) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let pos = 0;
+  for (const [nom, texte] of fichiers) {
+    const n = enc.encode(nom), data = enc.encode(texte), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true); h.setUint16(28, 0, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, n.length, true); c.setUint32(42, pos, true);
+    parts.push(h, n, data); central.push(c, n);
+    pos += 30 + n.length + data.length;
   }
-  const blob = new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = el('a', { href: URL.createObjectURL(blob), download: 'budget-' + d.nom.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + aujourdhui() + '.csv' });
+  const taille = central.reduce((s, x) => s + x.byteLength, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, fichiers.length, true); fin.setUint16(10, fichiers.length, true);
+  fin.setUint32(12, taille, true); fin.setUint32(16, pos, true);
+  return new Blob([...parts, ...central, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xml = t => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const colonne = i => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+// Une cellule : texte, nombre (style 3 = F, 4 = €), date (style 2) ou titre (style 1)
+function cellule(ref, v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'object' && v.date) return `<c r="${ref}" s="2"><v>${(dateUtc(v.date) - Date.UTC(1899, 11, 30)) / 86400000}</v></c>`;
+  if (typeof v === 'object' && 'n' in v) return `<c r="${ref}" s="${v.s || 0}"><v>${v.n}</v></c>`;
+  if (typeof v === 'object' && v.titre) return `<c r="${ref}" s="1" t="inlineStr"><is><t>${xml(v.titre)}</t></is></c>`;
+  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+}
+function feuille(lignes, largeurs, filtre) {
+  const rows = lignes.map((l, i) => `<row r="${i + 1}">${l.map((v, j) => cellule(colonne(j) + (i + 1), v)).join('')}</row>`).join('');
+  const cols = '<cols>' + largeurs.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+  const af = filtre && lignes.length > 1 ? `<autoFilter ref="A1:${colonne(largeurs.length - 1)}${lignes.length}"/>` : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    + cols + '<sheetData>' + rows + '</sheetData>' + af + '</worksheet>';
+}
+function classeur(feuilles) {
+  const ns = 'http://schemas.openxmlformats.org/';
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main">`
+    + '<numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0&quot; F&quot;"/><numFmt numFmtId="166" formatCode="#,##0.00&quot; €&quot;"/></numFmts>'
+    + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
+    + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3A2518"/></patternFill></fill></fills>'
+    + '<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
+    + '<cellXfs count="5"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf numFmtId="166" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const f = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`
+      + feuilles.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>'],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>`
+      + feuilles.map((s, i) => `<sheet name="${xml(s.nom)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>'
+      + (feuilles.some(s => s.filtre) ? '<definedNames>' + feuilles.map((s, i) => s.filtre && s.lignes.length > 1 ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xml(s.nom)}'!$A$1:$${colonne(s.largeurs.length - 1)}$${s.lignes.length}</definedName>` : '').join('') + '</definedNames>' : '')
+      + '</workbook>'],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships">`
+      + feuilles.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${feuilles.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', styles]
+  ];
+  feuilles.forEach((s, i) => f.push([`xl/worksheets/sheet${i + 1}.xml`, feuille(s.lignes, s.largeurs, s.filtre)]));
+  return zip(f);
+}
+function telecharger(blob, nom) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: nom });
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// Totaux par catégorie sur une liste d'opérations, les plus grosses d'abord
+function parCategorie(d, ops) {
+  const t = {};
+  for (const o of ops) t[o.cat] = (t[o.cat] || 0) + o.montant;
+  return Object.entries(t).map(([id, m]) => ({ c: catPar(id) || { nom: '?', couleur: '#7E6450', type: 'depense' }, m }))
+    .sort((a, b) => (a.c.type === b.c.type ? b.m - a.m : a.c.type === 'depense' ? -1 : 1));
+}
+$('#x-excel').addEventListener('click', () => {
+  const p = periodeExport(); if (!p) return;
+  const d = D(), ops = opsPeriode(d, p), avecPar = partage();
+  const titres = ['Date', 'Type', 'Catégorie', 'Montant (F)', 'Montant (€)', 'Moyen de paiement', 'Note'].concat(avecPar ? ['Payé par'] : [], ['Chaque mois']);
+  const l1 = [titres.map(t => ({ titre: t }))];
+  for (const o of ops) {
+    const c = catPar(o.cat);
+    l1.push([{ date: o.date }, o.type === 'revenu' ? 'Revenu' : 'Dépense', c ? c.nom : '', { n: o.montant, s: 3 }, { n: arrondiEur(o.montant), s: 4 },
+      o.moyen ? MOYENS[o.moyen] : '', o.note || ''].concat(avecPar ? [o.par ? nomDe(o.par) : ''] : [], [o.rec ? 'oui' : '']));
+  }
+  const l2 = [['Catégorie', 'Type', 'Total (F)', 'Total (€)', 'Opérations'].concat(p.mois ? ['Budget du mois (F)'] : []).map(t => ({ titre: t }))];
+  for (const { c, m } of parCategorie(d, ops)) {
+    const n = ops.filter(o => o.cat === c.id).length;
+    l2.push([c.nom, c.type === 'revenu' ? 'Revenu' : 'Dépense', { n: m, s: 3 }, { n: arrondiEur(m), s: 4 }, { n }].concat(p.mois ? [c.plafond ? { n: c.plafond, s: 3 } : ''] : []));
+  }
+  const dep = ops.filter(o => o.type === 'depense').reduce((s, o) => s + o.montant, 0), rev = ops.filter(o => o.type === 'revenu').reduce((s, o) => s + o.montant, 0);
+  l2.push([], [{ titre: 'Total dépenses' }, '', { n: dep, s: 3 }, { n: arrondiEur(dep), s: 4 }], [{ titre: 'Total revenus' }, '', { n: rev, s: 3 }, { n: arrondiEur(rev), s: 4 }],
+    [{ titre: 'Solde' }, '', { n: rev - dep, s: 3 }, { n: arrondiEur(rev - dep), s: 4 }], [], ['Parité fixe : 1 000 F = 8,38 €']);
+  const feuilles = [
+    { nom: 'Opérations', lignes: l1, largeurs: [12, 10, 26, 14, 13, 18, 36].concat(avecPar ? [16] : [], [12]), filtre: true },
+    { nom: 'Par catégorie', lignes: l2, largeurs: [28, 10, 14, 13, 12].concat(p.mois ? [18] : []) }
+  ];
+  telecharger(classeur(feuilles), 'budget-' + slug(d.nom) + '-' + p.fichier + '.xlsx');
+  $('#dlg-export').close();
+  toast('Fichier Excel téléchargé.');
+});
+
+/* --- PDF : un résumé mis en page pour l'impression ; le téléphone ou l'ordinateur propose « Enregistrer en PDF » --- */
+$('#x-pdf').addEventListener('click', () => {
+  const p = periodeExport(); if (!p) return;
+  const d = D(), ops = opsPeriode(d, p), avecPar = partage();
+  const dep = ops.filter(o => o.type === 'depense').reduce((s, o) => s + o.montant, 0), rev = ops.filter(o => o.type === 'revenu').reduce((s, o) => s + o.montant, 0);
+  const mt = (n, cls) => el('td', { class: 'd ' + (cls || '') }, F(n), el('br'), el('small', null, EUR(n)));
+  const imp = $('#impression');
+  imp.textContent = '';
+  const cap = t => t.replace(/^./, c => c.toUpperCase());
+  imp.append(el('h1', null, 'Budget · ' + d.nom), el('p', { class: 'st' }, cap(p.nom) + ' · exporté le ' + fmtJourCourt.format(dateUtc(aujourdhui()))), el('div', { class: 'frise' }));
+  const solde = rev - dep;
+  imp.append(el('div', { class: 'tot' },
+    el('div', null, 'Revenus', el('b', { class: 'rv' }, F(rev)), el('small', null, EUR(rev))),
+    el('div', null, 'Dépenses', el('b', null, F(dep)), el('small', null, EUR(dep))),
+    el('div', null, solde >= 0 ? 'Il reste' : 'En trop', el('b', null, F(Math.abs(solde))), el('small', null, EUR(Math.abs(solde))))));
+  if (p.mois) {
+    const r = comparaison(d, p.mois);
+    if (r.ta.ops.length) {
+      const e = dep - r.ta.dep, nomAvant = fmtMoisSeul.format(dateUtc(r.avant + '-01'));
+      imp.append(el('p', null, 'Par rapport à ' + nomAvant + ' : ' + (Math.abs(e) < 1000 ? 'dépenses à peu près égales.' : signe(e) + ' de dépenses.')
+        + (r.lignes.length ? ' Plus gros changements : ' + r.lignes.slice(0, 3).map(l => l.c.nom + ' ' + signe(l.ecart)).join(', ') + '.' : '')));
+    }
+  }
+  // Mois par mois (si la période en couvre plusieurs)
+  const moisListe = [...new Set(ops.map(o => o.date.slice(0, 7)))].sort();
+  if (moisListe.length > 1) {
+    const tb = el('tbody');
+    for (const m of moisListe) {
+      const t = totaux(d, m), oo = t.ops.filter(o => o.date >= p.de && o.date <= p.a);
+      const dd = oo.filter(o => o.type === 'depense').reduce((s, o) => s + o.montant, 0), rr = oo.filter(o => o.type === 'revenu').reduce((s, o) => s + o.montant, 0);
+      tb.append(el('tr', null, el('td', null, cap(nomMois(m))), mt(rr, 'rv'), mt(dd), el('td', { class: 'd' }, (rr - dd < 0 ? '−' : '') + F(Math.abs(rr - dd)))));
+    }
+    imp.append(el('h2', null, 'Mois par mois'), el('table', null, el('thead', null, el('tr', null, el('th', null, 'Mois'), el('th', { class: 'd' }, 'Revenus'), el('th', { class: 'd' }, 'Dépenses'), el('th', { class: 'd' }, 'Solde'))), tb));
+  }
+  // Par catégorie
+  const tc = el('tbody');
+  for (const { c, m } of parCategorie(d, ops)) {
+    const part = c.type === 'depense' && dep ? pct(m, dep) + ' %' : '';
+    tc.append(el('tr', null, el('td', null, el('span', { class: 'pt', style: 'background:' + c.couleur }), c.nom, c.type === 'revenu' ? ' (revenu)' : ''),
+      mt(m, c.type === 'revenu' ? 'rv' : ''), el('td', { class: 'd' }, part), p.mois ? el('td', { class: 'd' }, c.plafond ? F(c.plafond) : '') : null));
+  }
+  imp.append(el('h2', null, 'Par catégorie'), el('table', null, el('thead', null, el('tr', null, el('th', null, 'Catégorie'), el('th', { class: 'd' }, 'Montant'),
+    el('th', { class: 'd' }, 'Part'), p.mois ? el('th', { class: 'd' }, 'Budget') : null)), tc));
+  // Qui a payé (carnet partagé)
+  if (avecPar) {
+    const par = {};
+    for (const mbr of d.membres) par[mbr] = 0;
+    for (const o of ops) if (o.type === 'depense') par[o.par || d.proprietaire] = (par[o.par || d.proprietaire] || 0) + o.montant;
+    const tq = el('tbody');
+    for (const [e, m] of Object.entries(par)) tq.append(el('tr', null, el('td', null, nomDe(e)), mt(m)));
+    imp.append(el('h2', null, 'Qui a payé'), el('table', null, tq));
+  }
+  // Opérations
+  const to = el('tbody');
+  for (const o of ops) {
+    const c = catPar(o.cat);
+    to.append(el('tr', null, el('td', { class: 'd', style: 'text-align:left' }, o.date.split('-').reverse().join('/')), el('td', null, c ? c.nom : ''),
+      el('td', null, o.note || ''), el('td', null, o.moyen ? MOYENS[o.moyen] : ''), avecPar ? el('td', null, o.par ? nomDe(o.par) : '') : null,
+      el('td', { class: 'd ' + (o.type === 'revenu' ? 'rv' : '') }, (o.type === 'revenu' ? '+' : '') + F(o.montant))));
+  }
+  imp.append(el('h2', null, 'Opérations (' + ops.length + ')'), el('table', null, el('thead', null, el('tr', null, el('th', null, 'Date'), el('th', null, 'Catégorie'),
+    el('th', null, 'Note'), el('th', null, 'Moyen'), avecPar ? el('th', null, 'Payé par') : null, el('th', { class: 'd' }, 'Montant'))), to));
+  imp.append(el('p', { class: 'pied-i' }, 'Budget · budget.tuhiva.fr · Montants en francs Pacifique (F CFP), équivalent en euros à la parité fixe 1 000 F = 8,38 €.'));
+  const titreAvant = document.title;
+  document.title = 'Budget ' + d.nom + ' ' + p.fichier;
+  $('#dlg-export').close();
+  const fin = () => { document.title = titreAvant; window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  setTimeout(() => window.print(), 50);
 });
 
 /* =====================================================================
