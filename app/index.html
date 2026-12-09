@@ -335,6 +335,10 @@ dialog p{margin:0;color:var(--ink-2);font-size:15px}
 .montant-champ{position:relative}
 .montant-champ input{font:700 34px/1.1 var(--cond);padding:8px 46px 8px 14px;height:62px}
 .montant-champ span{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:600 22px var(--cond);color:var(--ink-2)}
+.montant-champ.avec-devise input{padding-right:112px}
+.devise{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;background:var(--line);border-radius:10px;padding:3px;gap:3px}
+.devise button{min-width:42px;height:40px;border:0;border-radius:8px;background:transparent;font:600 20px var(--cond);color:var(--ink-2);cursor:pointer}
+.devise button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;gap:3px}
 .seg label{flex:1}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -684,7 +688,7 @@ dialog.large{width:min(640px,100%)}
     </div>
     <div class="champ">
       <label for="o-montant">Montant</label>
-      <div class="montant-champ"><input id="o-montant" inputmode="numeric" autocomplete="off" placeholder="0"><span>F</span></div>
+      <div class="montant-champ avec-devise"><input id="o-montant" inputmode="numeric" autocomplete="off" placeholder="0"><div class="devise" role="group" aria-label="Monnaie du montant"><button type="button" data-devise="F" aria-pressed="true" aria-label="En francs">F</button><button type="button" data-devise="E" aria-pressed="false" aria-label="En euros">€</button></div></div>
       <p class="note-bas" id="o-eur" style="margin-top:6px"></p>
     </div>
     <div class="champ">
@@ -900,7 +904,8 @@ dialog.large{width:min(640px,100%)}
     </div>
     <div class="champ">
       <label for="r-montant">Montant</label>
-      <div class="montant-champ"><input id="r-montant" inputmode="numeric" autocomplete="off" placeholder="0"><span>F</span></div>
+      <div class="montant-champ avec-devise"><input id="r-montant" inputmode="numeric" autocomplete="off" placeholder="0"><div class="devise" role="group" aria-label="Monnaie du montant"><button type="button" data-devise="F" aria-pressed="true" aria-label="En francs">F</button><button type="button" data-devise="E" aria-pressed="false" aria-label="En euros">€</button></div></div>
+      <p class="note-bas" id="r-eur" style="margin-top:6px"></p>
     </div>
     <div class="champ"><label for="r-note">Nom</label><input id="r-note" maxlength="200" autocomplete="off" placeholder="Par exemple : Loyer"></div>
     <div class="deux">
@@ -2088,8 +2093,7 @@ function ouvrirOp(id) {
   document.querySelector('input[name="o-type"][value="' + type + '"]').checked = true;
   const derniere = d.operations.filter(x => x.type === 'depense' && x.par === state.moi.email).slice(-1)[0];
   remplirCatsOp(type, o ? o.cat : (filtre.cat && catPar(filtre.cat) && catPar(filtre.cat).type === 'depense' ? filtre.cat : ''));
-  $('#o-montant').value = o ? nf.format(o.montant) : '';
-  majEuros();
+  remplirChampDevise('o-montant', o ? o.montant : null);
   const auj = aujourdhui();
   $('#o-date').value = o ? o.date : (state.mois === auj.slice(0, 7) ? auj : state.mois + '-01');
   const moyen = o ? (o.moyen || '') : (derniere && derniere.moyen) || 'carte';
@@ -2129,16 +2133,80 @@ document.querySelectorAll('input[name="o-type"]').forEach(r => r.addEventListene
   const avant = document.querySelector('input[name="o-cat"]:checked');
   remplirCatsOp(typeOp(), avant && catPar(avant.value) && catPar(avant.value).type === typeOp() ? avant.value : '');
 }));
-function majEuros() { const m = lireMontant($('#o-montant').value); $('#o-eur').textContent = m ? 'Soit ' + EUR(m) : ''; }
-$('#o-montant').addEventListener('input', () => setTimeout(majEuros));
-$('#o-montant').addEventListener('input', e => {
-  const v = e.target.value.replace(/[^\d]/g, '');
-  const pos = e.target.value.length - e.target.selectionStart;
-  e.target.value = v ? nf.format(Number(v.slice(0, 11))) : '';
-  try { e.target.setSelectionRange(e.target.value.length - pos, e.target.value.length - pos); } catch { /* rien */ }
-});
+/* Montant saisi en F ou en € (demande de Tuhiva le 09/12/2026) : les euros sont convertis en F à la parité fixe,
+   seul le montant en F est enregistré. Le dernier choix est gardé dans le navigateur pour les nouvelles saisies. */
+const CLE_DEVISE = 'budget-devise';
+const nfe0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const champsDevise = {};
+function eurosEnF(e) { return Math.round(e / PARITE_EUR); }
+function lireEuros(texte) {
+  const brut = String(texte || '').replace(/[\s\u00a0\u202f€]/g, '').replace('.', ',');
+  if (!/^\d{1,9}(,\d{0,2})?$/.test(brut)) return null;
+  const v = Number(brut.replace(',', '.'));
+  return v > 0 ? v : null;
+}
+function formaterEuros(texte) {
+  let t = String(texte || '').replace(/\./g, ',').replace(/[^\d,]/g, '');
+  const i = t.indexOf(',');
+  let ent = i < 0 ? t : t.slice(0, i), dec = i < 0 ? null : t.slice(i + 1).replace(/,/g, '').slice(0, 2);
+  ent = ent.replace(/^0+(?=\d)/, '').slice(0, 9);
+  if (!ent && dec == null) return '';
+  return (ent ? nfe0.format(Number(ent)) : '0') + (dec == null ? '' : ',' + dec);
+}
+function brancherDevise(id, idInfo) {
+  const champ = $('#' + id), info = $('#' + idInfo), zone = champ.parentElement.querySelector('.devise');
+  const c = { champ, devise: 'F' };
+  champsDevise[id] = c;
+  const maj = () => {
+    const m = montantDe(id);
+    if (!m) info.textContent = c.devise === 'E' ? 'Tape le montant en euros, il sera noté en F.' : '';
+    else info.textContent = c.devise === 'E' ? 'Soit ' + F(m) + ' (1 € = ' + nfe.format(1 / PARITE_EUR) + ' F)' : 'Soit ' + EUR(m);
+  };
+  c.maj = maj;
+  c.choisir = (dv, garder) => {
+    const avant = montantDe(id);
+    c.devise = dv;
+    for (const b of zone.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.devise === dv));
+    champ.inputMode = dv === 'E' ? 'decimal' : 'numeric';
+    champ.placeholder = dv === 'E' ? '0,00' : '0';
+    if (avant) champ.value = dv === 'E' ? nfe.format(avant * PARITE_EUR) : nf.format(avant);
+    if (garder) { try { localStorage.setItem(CLE_DEVISE, dv); } catch { /* sans stockage */ } }
+    maj();
+  };
+  zone.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    c.choisir(b.dataset.devise, true);
+    champ.focus();
+  });
+  champ.addEventListener('input', e => {
+    const t = e.target;
+    const pos = t.value.length - t.selectionStart;
+    if (c.devise === 'E') t.value = formaterEuros(t.value);
+    else { const v = t.value.replace(/[^\d]/g, ''); t.value = v ? nf.format(Number(v.slice(0, 11))) : ''; }
+    try { t.setSelectionRange(t.value.length - pos, t.value.length - pos); } catch { /* rien */ }
+    maj();
+  });
+}
+// Montant en F (entier) du champ, quelle que soit la monnaie choisie
+function montantDe(id) {
+  const c = champsDevise[id];
+  if (!c || c.devise === 'F') return lireMontant($('#' + id).value);
+  const e = lireEuros(c.champ.value);
+  const m = e == null ? null : eurosEnF(e);
+  return m >= 1 && m <= 1e10 ? m : null;
+}
+// Remplit le champ : un montant existant s'affiche en F ; une nouvelle saisie reprend la dernière monnaie choisie
+function remplirChampDevise(id, montant) {
+  const c = champsDevise[id];
+  let dv = 'F';
+  if (montant == null) { try { dv = localStorage.getItem(CLE_DEVISE) === 'E' ? 'E' : 'F'; } catch { /* sans stockage */ } }
+  c.champ.value = montant == null ? '' : nf.format(montant);
+  c.choisir(dv, false);
+}
+brancherDevise('o-montant', 'o-eur');
+brancherDevise('r-montant', 'r-eur');
 $('#k-plafond').addEventListener('input', e => { const v = e.target.value.replace(/[^\d]/g, ''); e.target.value = v ? nf.format(Number(v.slice(0, 11))) : ''; });
-$('#r-montant').addEventListener('input', e => { const v = e.target.value.replace(/[^\d]/g, ''); e.target.value = v ? nf.format(Number(v.slice(0, 11))) : ''; });
 
 /* Photo du ticket : réduite dans le téléphone (1600 px, JPEG) avant d'être envoyée */
 function afficherPhoto() {
@@ -2189,7 +2257,7 @@ async function lireTicket(blob) {
     const ops = (j.operations || []).filter(o => o.type === typeOp());
     const o = ops[0];
     if (!o) { montrer('ko', 'Je n\'ai pas trouvé de montant sur cette photo. Remplis la fiche à la main.'); return; }
-    if (!lireMontant($('#o-montant').value)) { $('#o-montant').value = nf.format(o.montant); majEuros(); }
+    if (!montantDe('o-montant')) remplirChampDevise('o-montant', o.montant);
     if ($('#o-date').value === saisie.dateDepart) $('#o-date').value = o.date;
     if (!$('#o-note').value.trim() && o.note) $('#o-note').value = o.note;
     if (!document.querySelector('input[name="o-cat"]:checked')) {
@@ -2420,10 +2488,10 @@ async function envoyerPhoto(blob, cid) {
 $('#f-op').addEventListener('submit', async e => {
   e.preventDefault();
   const err = $('#o-err');
-  const montant = lireMontant($('#o-montant').value);
+  const montant = montantDe('o-montant');
   const cat = document.querySelector('input[name="o-cat"]:checked');
   const date = $('#o-date').value;
-  if (!montant) { err.textContent = 'Indique un montant en F, par exemple 2 500.'; $('#o-montant').focus(); return; }
+  if (!montant) { err.textContent = champsDevise['o-montant'].devise === 'E' ? 'Indique un montant en euros, par exemple 20,50.' : 'Indique un montant en F, par exemple 2 500.'; $('#o-montant').focus(); return; }
   if (!cat) { err.textContent = 'Choisis une catégorie.'; return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Indique la date.'; return; }
   const type = typeOp(), cid = carnet().id;
@@ -2578,7 +2646,7 @@ function ouvrirRec(id) {
   const type = r ? r.type : 'depense';
   document.querySelector('input[name="r-type"][value="' + type + '"]').checked = true;
   remplirCatsRec(type, r ? r.cat : '');
-  $('#r-montant').value = r ? nf.format(r.montant) : '';
+  remplirChampDevise('r-montant', r ? r.montant : null);
   $('#r-note').value = r ? r.note || '' : '';
   $('#r-jour').value = r ? r.jour : '';
   $('#r-debut').value = r ? r.debut : aujourdhui().slice(0, 7);
@@ -2597,12 +2665,12 @@ $('#b-nouvelle-rec').addEventListener('click', () => ouvrirRec(null));
 $('#f-rec').addEventListener('submit', e => {
   e.preventDefault();
   const err = $('#r-err');
-  const montant = lireMontant($('#r-montant').value);
+  const montant = montantDe('r-montant');
   const jour = Number($('#r-jour').value);
   const debut = $('#r-debut').value, fin = $('#r-fin').value;
   const type = document.querySelector('input[name="r-type"]:checked').value;
   const cat = $('#r-cat').value;
-  if (!montant) { err.textContent = 'Indique un montant en F.'; return; }
+  if (!montant) { err.textContent = champsDevise['r-montant'].devise === 'E' ? 'Indique un montant en euros, par exemple 9,99.' : 'Indique un montant en F.'; return; }
   if (!cat) { err.textContent = 'Choisis une catégorie.'; return; }
   if (!Number.isInteger(jour) || jour < 1 || jour > 31) { err.textContent = 'Indique le jour du mois, de 1 à 31.'; return; }
   if (!/^\d{4}-\d{2}$/.test(debut)) { err.textContent = 'Indique le mois de départ.'; return; }

@@ -28,6 +28,10 @@ Choix de Tuhiva (03/12/2026) :
 - Onglet Graphiques : « Catégories comptées » (bloc repliable en haut, demande de Tuhiva le 03/12/2026) pour retirer des catégories de dépenses des 3 graphiques (sur téléphone) ; sur grand écran ce bloc est caché et ce sont des coches devant chaque catégorie de « Répartition » (les retirées restent listées, barrées) ; réglage gardé dans le navigateur, par carnet (`budget-graph-masquees-<id>`), ne change pas les données.
 - Carnet partagé, onglet Mois : « Qui a payé » et la part de chacun (dépenses divisées à parts égales).
 
+## Saisie en euros (demande de Tuhiva le 09/12/2026)
+
+- Fiche d'ajout d'une opération et fiche « Chaque mois » : bouton F / € dans le champ montant (`brancherDevise`, `montantDe`, `remplirChampDevise`). En €, le montant est converti en F (`PARITE_EUR`, arrondi au franc) ; **seul le montant en F est enregistré**. Dernier choix gardé dans le navigateur (`budget-devise`) pour les nouvelles saisies ; une opération existante s'ouvre toujours en F.
+
 ## Ajouts du 07/12/2026 (demande de Tuhiva, idées 1 à 6)
 
 - **Photo du ticket lue** : dans la fiche d'ajout d'une dépense, la photo ajoutée est envoyée à `POST /api/import` (si la clé est là) ; la fiche est remplie (montant et note s'ils sont vides, date si elle n'a pas été changée, catégorie si aucune, moyen). Compte dans les 20 lectures par jour.
