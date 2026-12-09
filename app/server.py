@@ -219,7 +219,7 @@ ENTETES_SECU = {
     "X-Robots-Tag": "noindex, nofollow",
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+        "style-src 'self' 'unsafe-inline'; font-src data:; "
         "img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; "
         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     ),
@@ -672,7 +672,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
         sys.stderr.write("[%s] %s %s\n" % (ENV, self.address_string(), fmt % args))
 
     def _envoyer(self, code, corps, type_, cache="no-cache"):
+        etag = None
+        if code == 200 and type_.startswith("text/html"):
+            # La page porte ses polices (plus rien chez Google) : un téléphone qui l'a déjà ne la retélécharge pas.
+            etag = '"' + hashlib.sha256(corps).hexdigest()[:24] + '"'
+            if etag in (self.headers.get("If-None-Match") or ""):
+                code, corps = 304, b""
         self.send_response(code)
+        if etag:
+            self.send_header("ETag", etag)
         self.send_header("Content-Type", type_)
         self.send_header("Content-Length", str(len(corps)))
         self.send_header("Cache-Control", cache)
